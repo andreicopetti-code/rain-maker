@@ -36,7 +36,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('ceo-brain-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem('ceo-brain-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');var mq=window.matchMedia('(max-width:899px)');function s(){document.documentElement.setAttribute('data-shell',mq.matches?'mobile':'desktop');}s();mq.addEventListener('change',s);}catch(e){}})();`,
           }}
         />
       </head>

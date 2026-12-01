@@ -12,9 +12,12 @@ type Props = {
   opportunity: OpportunityItem;
   isWon: boolean;
   isDragging?: boolean;
+  /** Shell mobile: sem drag, com ação explícita de mover. */
+  touchMode?: boolean;
   onClick: () => void;
   onDelete: () => void;
   onSchedule: (existing?: import('./types').NextAppointment) => void;
+  onMove?: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -33,9 +36,11 @@ export function OpportunityCard({
   opportunity,
   isWon,
   isDragging,
+  touchMode = false,
   onClick,
   onDelete,
   onSchedule,
+  onMove,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -70,17 +75,29 @@ export function OpportunityCard({
     onSchedule(existing ?? undefined);
   }
 
+  function handleMove(e: React.MouseEvent) {
+    e.stopPropagation();
+    onMove?.();
+  }
+
   return (
     <div
-      draggable
-      onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; onDragStart(); }}
-      onDragEnd={onDragEnd}
-      onDragOver={onDragOver}
+      draggable={!touchMode}
+      onDragStart={
+        touchMode
+          ? undefined
+          : (e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              onDragStart();
+            }
+      }
+      onDragEnd={touchMode ? undefined : onDragEnd}
+      onDragOver={touchMode ? undefined : onDragOver}
       onClick={onClick}
-      className="card"
+      className={`card${touchMode ? ' card--touch' : ''}`}
       style={{
         borderLeftColor: leftColor,
-        cursor: 'grab',
+        cursor: touchMode ? 'pointer' : 'grab',
         position: 'relative',
         opacity: isDragging ? 0.4 : 1,
         transition: 'opacity .15s',
@@ -136,6 +153,11 @@ export function OpportunityCard({
             + Agendar
           </button>
         )}
+        {touchMode && onMove ? (
+          <button type="button" className="card-move-btn" onClick={handleMove}>
+            Mover
+          </button>
+        ) : null}
       </div>
     </div>
   );
