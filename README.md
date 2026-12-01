@@ -48,6 +48,7 @@ Staging: **[docs/STAGING.md](./docs/STAGING.md)** (projeto Supabase `zwevbdomvop
 
 ## Documentação
 
+- [docs/MOBILE.md](./docs/MOBILE.md) — fluxo oficial da versão smartphone
 - [docs/RUNBOOK.md](./docs/RUNBOOK.md) — operações
 - [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — hospedagem e bancos
 - [docs/STAGING.md](./docs/STAGING.md) — staging Supabase

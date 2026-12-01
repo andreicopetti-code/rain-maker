@@ -62,3 +62,27 @@ npm run test:member-limits -- --cleanup-seed
 - Manual: **8/8 passou** (ou falhas documentadas e corrigidas)
 
 Só então seguir para **Fase 2** (`docs/LAUNCH_CHECKLIST.md` → Produção).
+
+---
+
+## Mobile (viewport smartphone)
+
+Fluxo oficial e critérios por fase: **[docs/MOBILE.md](./MOBILE.md)**.
+
+Viewports obrigatórios em cada PR mobile:
+
+| Device | Tamanho |
+|--------|---------|
+| iPhone clássico | 390×844 |
+| iPhone / Android largo | 430×932 |
+| Regressão desktop | 1280×800 |
+
+Checklist rápido do shell (Fase 1):
+
+| # | Fluxo |
+|---|--------|
+| M1 | Bottom tabs: Funil → Agenda → Contatos → Empresas → RM IA |
+| M2 | Sheet “Mais”: Dashboard, E-mails, Config, Billing, conta |
+| M3 | Header compacto sem scroll horizontal acidental |
+| M4 | Safe-area inferior (home indicator) não cobre CTAs |
+| M5 | Desktop ≥900px inalterado (nav horizontal atual) |
