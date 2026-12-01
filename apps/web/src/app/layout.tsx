@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
 import { APP_NAME, APP_PRODUCTION_URL, APP_TAGLINE } from '@/lib/brand';
@@ -16,6 +16,16 @@ export const metadata: Metadata = {
   ),
   title: APP_NAME,
   description: APP_TAGLINE,
+};
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F1F5F9' },
+    { media: '(prefers-color-scheme: dark)', color: '#0B1220' },
+  ],
 };
 
 export default function RootLayout({

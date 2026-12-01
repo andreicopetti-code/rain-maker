@@ -58,7 +58,10 @@ export function FunnelHeaderTools() {
           {trashCount > 0 && <span className="btn-trash-badge">{trashCount}</span>}
         </button>
         <button type="button" className="btn-new-deal" onClick={chrome.openNewDeal}>
-          + Novo deal
+          <span className="btn-new-deal-full">+ Novo deal</span>
+          <span className="btn-new-deal-short" aria-hidden="true">
+            +
+          </span>
         </button>
       </div>
 
