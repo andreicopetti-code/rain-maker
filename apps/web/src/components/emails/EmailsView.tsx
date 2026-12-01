@@ -307,7 +307,7 @@ export function EmailsView({ data: initialData }: Props) {
 
   return (
     <div className="emails-page">
-      <div className="email-panel">
+      <div className={`email-panel${selected ? ' email-panel--detail' : ''}`}>
         {/* Sidebar */}
         <aside className="email-sidebar">
           <div className="email-sidebar-compose">
@@ -315,7 +315,10 @@ export function EmailsView({ data: initialData }: Props) {
               <svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true">
                 <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z" />
               </svg>
-              Novo E-mail
+              <span className="email-compose-label-full">Novo E-mail</span>
+              <span className="email-compose-label-short" aria-hidden="true">
+                Novo
+              </span>
             </button>
           </div>
 
@@ -524,6 +527,13 @@ export function EmailsView({ data: initialData }: Props) {
           {selected ? (
             <>
               <div className="email-detail-header">
+                <button
+                  type="button"
+                  className="email-detail-back"
+                  onClick={() => setSelectedId(null)}
+                >
+                  ← Voltar
+                </button>
                 <div className="email-detail-top">
                   <div className="email-detail-subject">{selected.subject || '(sem assunto)'}</div>
                   <button type="button" className="email-detail-close" onClick={() => setSelectedId(null)}>
