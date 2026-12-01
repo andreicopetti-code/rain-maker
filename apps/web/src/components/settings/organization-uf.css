@@ -129,3 +129,17 @@
   font-size: 11px;
   color: var(--text2);
 }
+
+@media (max-width: 899px) {
+  .org-uf-panel {
+    padding: 12px;
+  }
+
+  .org-uf-actions {
+    width: 100%;
+  }
+
+  .org-uf-actions button {
+    min-height: 44px;
+  }
+}

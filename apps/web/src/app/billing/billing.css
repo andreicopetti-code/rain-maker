@@ -4,6 +4,33 @@
   padding: 28px 20px 48px;
 }
 
+@media (max-width: 899px) {
+  .billing-page {
+    padding: 16px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .billing-header h1 {
+    font-size: 20px;
+  }
+
+  .billing-header-actions {
+    width: 100%;
+  }
+
+  .billing-header-actions .btn-primary,
+  .billing-header-actions .btn-ghost,
+  .billing-header-actions a,
+  .billing-header-actions button {
+    min-height: 44px;
+  }
+
+  .billing-page input,
+  .billing-page select,
+  .billing-page button {
+    font-size: 16px;
+  }
+}
+
 .billing-header {
   display: flex;
   flex-wrap: wrap;

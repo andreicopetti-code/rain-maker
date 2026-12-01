@@ -1260,6 +1260,19 @@ body {
   .cal-week-grid {
     overflow-x: auto;
   }
+
+  /* iOS: evita zoom automático em campos de formulário */
+  input[type='email'],
+  input[type='password'],
+  input[type='text'],
+  input[type='search'],
+  input[type='tel'],
+  input[type='number'],
+  input[type='url'],
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 /* Keep-alive das abas: preserva a cadeia flex (Agenda/Funil precisam de altura). */
