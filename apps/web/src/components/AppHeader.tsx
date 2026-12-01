@@ -23,7 +23,6 @@ import { UserMenu } from '@/components/UserMenu';
 import { useTheme } from '@/components/ThemeProvider';
 import { APP_AI_NAME, APP_AI_NAV_LABEL, APP_LOGO_PATH, APP_NAME } from '@/lib/brand';
 import { MAIN_NAV_HREFS } from '@/lib/nav/main-nav';
-import { mobilePageTitle } from '@/lib/nav/mobile-nav';
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -40,7 +39,6 @@ export function AppHeader() {
   const [unreadEmails, setUnreadEmails] = useState(0);
   const [, startTransition] = useTransition();
   const { theme, toggleTheme } = useTheme();
-  const pageTitle = mobilePageTitle(nav);
 
   useEffect(() => {
     for (const href of MAIN_NAV_HREFS) {
@@ -59,16 +57,14 @@ export function AppHeader() {
 
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
-      <Link href="/funil" className="logo" prefetch>
+      <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
         <div className="logo-icon">
-          <Image src={APP_LOGO_PATH} alt={APP_NAME} width={40} height={40} priority />
+          <Image src={APP_LOGO_PATH} alt="" width={40} height={40} priority />
         </div>
         <span className="logo-text">
           Rain<span>Maker</span>
         </span>
       </Link>
-
-      {!isFunil ? <h1 className="header-mobile-title">{pageTitle}</h1> : null}
 
       <nav className="header-nav" role="navigation" aria-label="Navegação principal">
         <HeaderNavLink href="/funil" active={isFunil} ariaLabel="Funil de vendas">

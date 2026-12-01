@@ -181,20 +181,6 @@ body {
 .btn-new-deal-short { display: none; }
 .btn-new-deal-full { display: inline; }
 
-.header-mobile-title {
-  display: none;
-  margin: 0;
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text);
-  letter-spacing: -.02em;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .header-nav-badge {
   position: absolute;
   top: 2px;
@@ -699,12 +685,8 @@ body {
     display: none;
   }
 
-  .header-mobile-title {
-    display: block;
-  }
-
   .logo-text {
-    display: none;
+    font-size: 16px;
   }
 
   .logo-icon,
@@ -728,10 +710,6 @@ body {
 
   .header-actions {
     flex-shrink: 0;
-  }
-
-  .header--funnel .header-mobile-title {
-    display: none;
   }
 
   /* FAB cobre “Novo deal” no funil — libera toque na busca/lixeira */
