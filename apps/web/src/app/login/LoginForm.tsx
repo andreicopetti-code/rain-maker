@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 
 function normalizeAuthMessage(message: unknown, status?: number): string {
   const text = String(message ?? '').trim();
@@ -126,14 +127,12 @@ export function LoginForm({ inviteOrganizationName = null }: Props) {
                 Esqueci minha senha
               </Link>
             </div>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               required
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
               placeholder="••••••••"
             />
           </div>

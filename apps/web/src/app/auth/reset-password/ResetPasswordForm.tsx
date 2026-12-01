@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 
 function mapUpdateError(message: string): string {
   const m = message.toLowerCase();
@@ -66,39 +67,27 @@ export function ResetPasswordForm() {
             </div>
           )}
 
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-              Nova senha
-            </label>
-            <input
-              id="password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              placeholder="Mínimo 6 caracteres"
-            />
-          </div>
+          <PasswordInput
+            id="password"
+            label="Nova senha"
+            required
+            minLength={6}
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Mínimo 6 caracteres"
+          />
 
-          <div>
-            <label htmlFor="confirm" className="mb-1 block text-sm font-medium text-slate-700">
-              Confirmar senha
-            </label>
-            <input
-              id="confirm"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={confirm}
-              onChange={(e) => setConfirm(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              placeholder="Repita a senha"
-            />
-          </div>
+          <PasswordInput
+            id="confirm"
+            label="Confirmar senha"
+            required
+            minLength={6}
+            autoComplete="new-password"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            placeholder="Repita a senha"
+          />
 
           <button
             type="submit"

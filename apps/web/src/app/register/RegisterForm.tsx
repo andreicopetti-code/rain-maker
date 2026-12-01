@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useActionState } from 'react';
 import { registerAccount, type RegisterState } from './actions';
 import { AuthBrandMark } from '@/components/auth/AuthBrandMark';
+import { PasswordInput } from '@/components/auth/PasswordInput';
 
 type Props = {
   inviteOrganizationName?: string | null;
@@ -113,21 +114,15 @@ export function RegisterForm({
             />
           </div>
 
-          <div>
-            <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-              Senha
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
-              placeholder="Mínimo 6 caracteres"
-            />
-          </div>
+          <PasswordInput
+            id="password"
+            name="password"
+            label="Senha"
+            required
+            minLength={6}
+            autoComplete="new-password"
+            placeholder="Mínimo 6 caracteres"
+          />
 
           <button
             type="submit"
