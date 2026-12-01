@@ -29,13 +29,16 @@ export function AppHeader() {
   const router = useRouter();
   const { activeNavKey } = usePageCache();
   const nav = activeNavKey ?? pathname;
-  const isFunil = nav.startsWith('/funil');
+  // Chrome do funil segue a rota real — evita reflow (e flash p/ Leads) enquanto a aba
+  // destino ainda está carregando e o board continua montado.
+  const isFunil = pathname.startsWith('/funil');
   const isDashboard = nav.startsWith('/dashboard');
   const isAgenda = nav.startsWith('/agenda');
   const isContatos = nav.startsWith('/contatos');
   const isEmails = nav.startsWith('/emails');
   const isCeo = nav.startsWith('/ceo');
   const isEmpresas = nav.startsWith('/empresas');
+  const navFunil = nav.startsWith('/funil');
   const [unreadEmails, setUnreadEmails] = useState(0);
   const [, startTransition] = useTransition();
   const { theme, toggleTheme } = useTheme();
@@ -67,7 +70,7 @@ export function AppHeader() {
       </Link>
 
       <nav className="header-nav" role="navigation" aria-label="Navegação principal">
-        <HeaderNavLink href="/funil" active={isFunil} ariaLabel="Funil de vendas">
+        <HeaderNavLink href="/funil" active={navFunil} ariaLabel="Funil de vendas">
           <IconFunil size={15} />
           <span>Funil</span>
         </HeaderNavLink>
