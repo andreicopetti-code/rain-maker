@@ -10,7 +10,8 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | Breakpoint do shell | `max-width: 899px` |
 | Nav mobile | Bottom tabs: Funil, Agenda, Contatos, Empresas, RM IA + sheet Mais |
 | Desktop | Preservado ≥900px |
-| PWA | `public/manifest.webmanifest` + ícones 192/512 + apple-touch-icon |
+| PWA | `manifest.webmanifest` + ícones 192/512/1024 + maskable + apple splashes nativos |
+| Ícones PWA | Master ≥1024px → `python3 apps/web/scripts/generate-pwa-icons.py <master>` |
 
 ## Fases
 

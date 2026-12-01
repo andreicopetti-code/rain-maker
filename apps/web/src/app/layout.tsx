@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
 import { APP_NAME, APP_PRODUCTION_URL, APP_TAGLINE } from '@/lib/brand';
+import appleSplashes from '@/lib/pwa-apple-splashes.json';
 import './globals.css';
 
 const dmSans = DM_Sans({
@@ -31,6 +32,7 @@ export const metadata: Metadata = {
       { url: '/favicon-32.png', sizes: '32x32', type: 'image/png' },
       { url: '/icon-192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { url: '/icon-1024.png', sizes: '1024x1024', type: 'image/png' },
     ],
     apple: [{ url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
   },
@@ -52,6 +54,15 @@ export default function RootLayout({
   return (
     <html lang="pt-BR" className={dmSans.variable} suppressHydrationWarning>
       <head>
+        {/* Splash nativo iOS (Add to Home Screen) — evita esticar o ícone 180px */}
+        {appleSplashes.map((splash) => (
+          <link
+            key={splash.href}
+            rel="apple-touch-startup-image"
+            href={splash.href}
+            media={splash.media}
+          />
+        ))}
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var t=localStorage.getItem('ceo-brain-theme');if(t==='dark')document.documentElement.setAttribute('data-theme','dark');var mq=window.matchMedia('(max-width:899px)');function s(){document.documentElement.setAttribute('data-shell',mq.matches?'mobile':'desktop');}s();mq.addEventListener('change',s);}catch(e){}})();`,
