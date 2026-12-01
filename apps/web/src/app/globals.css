@@ -1192,6 +1192,9 @@ body {
   }
 
   .funnel-fab {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: fixed;
     right: 16px;
     bottom: calc(64px + env(safe-area-inset-bottom, 0px));
