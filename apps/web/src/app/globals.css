@@ -1107,13 +1107,16 @@ body {
     overscroll-behavior-y: contain;
   }
 
-  .card-name {
+  /* Tipografia: especificidade > .card-name/.card-contact base (abaixo) */
+  .board .card-name,
+  html[data-shell="mobile"] .card-name {
     font-size: 15px;
     font-weight: 700;
     line-height: 1.3;
   }
 
-  .card-contact {
+  .board .card-contact,
+  html[data-shell="mobile"] .card-contact {
     font-size: 13px;
     color: var(--text2);
     line-height: 1.3;
