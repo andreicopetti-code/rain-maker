@@ -7,6 +7,7 @@ import { HeaderNavLink } from '@/components/HeaderNavLink';
 import { IconMoon, IconSun, moreItemIcon } from '@/components/mobile/nav-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { MOBILE_MORE_ITEMS } from '@/lib/nav/mobile-nav';
+import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 
 type Props = {
   open: boolean;
@@ -33,13 +34,12 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
       if (e.key === 'Escape') onClose();
     }
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockBodyScroll();
     panelRef.current?.querySelector<HTMLElement>('a, button')?.focus();
 
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlock();
     };
   }, [open, onClose]);
 
@@ -50,7 +50,7 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
       return;
     }
     onClose();
-  }, [pathname, open, onClose]);
+  }, [pathname, activeNavKey, open, onClose]);
 
   if (!open) return null;
 
