@@ -79,6 +79,10 @@ export function KanbanBoard({
   const [, startTransition] = useTransition();
   const boardRef = useRef<HTMLDivElement>(null);
   const ignoreBoardScrollSync = useRef(false);
+  const mobileStageIdRef = useRef(mobileStageId);
+  mobileStageIdRef.current = mobileStageId;
+  const stagesRef = useRef(stages);
+  stagesRef.current = stages;
 
   useEffect(() => {
     if (!stages.some((s) => s.id === mobileStageId)) {
@@ -86,10 +90,10 @@ export function KanbanBoard({
     }
   }, [stages, mobileStageId]);
 
-  function scrollBoardToStage(stageId: string, behavior: ScrollBehavior = 'smooth') {
+  function scrollBoardToStage(stageId: string, behavior: ScrollBehavior = 'auto') {
     const board = boardRef.current;
     if (!board) return;
-    const idx = stages.findIndex((s) => s.id === stageId);
+    const idx = stagesRef.current.findIndex((s) => s.id === stageId);
     if (idx < 0) return;
     ignoreBoardScrollSync.current = true;
     const left = idx * board.clientWidth;
@@ -100,33 +104,42 @@ export function KanbanBoard({
     }
     window.setTimeout(() => {
       ignoreBoardScrollSync.current = false;
-    }, behavior === 'smooth' ? 420 : 50);
+    }, behavior === 'smooth' ? 320 : 32);
   }
 
   function selectMobileStage(stageId: string) {
     setMobileStageId(stageId);
-    scrollBoardToStage(stageId);
+    scrollBoardToStage(stageId, 'auto');
   }
 
   useEffect(() => {
     if (!isMobile) return;
     const board = boardRef.current;
     if (!board) return;
+    let raf = 0;
 
     function syncFromScroll() {
       if (ignoreBoardScrollSync.current || !board) return;
-      const width = board.clientWidth;
-      if (width <= 0) return;
-      const idx = Math.round(board.scrollLeft / width);
-      const stage = stages[Math.max(0, Math.min(stages.length - 1, idx))];
-      if (stage && stage.id !== mobileStageId) {
-        setMobileStageId(stage.id);
-      }
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        const width = board.clientWidth;
+        if (width <= 0) return;
+        const idx = Math.round(board.scrollLeft / width);
+        const list = stagesRef.current;
+        const stage = list[Math.max(0, Math.min(list.length - 1, idx))];
+        if (stage && stage.id !== mobileStageIdRef.current) {
+          setMobileStageId(stage.id);
+        }
+      });
     }
 
     board.addEventListener('scroll', syncFromScroll, { passive: true });
-    return () => board.removeEventListener('scroll', syncFromScroll);
-  }, [isMobile, stages, mobileStageId]);
+    return () => {
+      board.removeEventListener('scroll', syncFromScroll);
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [isMobile]);
 
   // Ao entrar no modo mobile / mudar lista de estágios, alinhar coluna ativa.
   useEffect(() => {

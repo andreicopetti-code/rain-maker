@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from 'react';
 import type { StageStyle } from '@/lib/funnel/stages';
+import { lockBodyScroll } from '@/lib/ui/body-scroll-lock';
 import type { OpportunityItem } from './types';
 
 type Props = {
@@ -35,12 +36,11 @@ export function MobileMoveStageSheet({
       if (e.key === 'Escape') onClose();
     }
     document.addEventListener('keydown', onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    const unlock = lockBodyScroll();
     panelRef.current?.querySelector<HTMLElement>('button')?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prev;
+      unlock();
     };
   }, [open, onClose]);
 
