@@ -1299,9 +1299,13 @@ body {
 }
 .cnpj-page-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 
-.mobile-stage-rail { display: none; }
-.card-move-btn { display: none; }
-.mobile-move-root { display: none; }
+/* Esconde controles só-mobile no desktop — em min-width, senão
+   display:none sobrescreve o bloco @media (max-width: 899px). */
+@media (min-width: 900px) {
+  .mobile-stage-rail { display: none; }
+  .card-move-btn { display: none; }
+  .mobile-move-root { display: none; }
+}
 
 .stats-bar {
   background: var(--surface);
