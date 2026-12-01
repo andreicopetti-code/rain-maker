@@ -14,6 +14,7 @@ type Props = {
   opportunities: OpportunityItem[];
   draggingId: string | null;
   dropTarget: DropTarget;
+  touchMode?: boolean;
   onDragStart: (id: string) => void;
   onDragEnd: () => void;
   onSetDropTarget: (t: DropTarget) => void;
@@ -21,6 +22,7 @@ type Props = {
   onCardClick: (opp: OpportunityItem) => void;
   onCardDelete: (id: string) => void;
   onCardSchedule: (opp: OpportunityItem, existing?: import('./types').NextAppointment) => void;
+  onCardMove?: (opp: OpportunityItem) => void;
 };
 
 export function KanbanColumn({
@@ -29,6 +31,7 @@ export function KanbanColumn({
   opportunities,
   draggingId,
   dropTarget,
+  touchMode = false,
   onDragStart,
   onDragEnd,
   onSetDropTarget,
@@ -36,6 +39,7 @@ export function KanbanColumn({
   onCardClick,
   onCardDelete,
   onCardSchedule,
+  onCardMove,
 }: Props) {
   const isWon = stage.label.toLowerCase().includes('ganho');
   const isLost = stage.label.toLowerCase().includes('perdido');
@@ -77,10 +81,17 @@ export function KanbanColumn({
 
   return (
     <div
-      className={`column${isDropOver ? ' drag-over' : ''}`}
-      onDragOver={handleColumnDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={(e) => { e.preventDefault(); onDrop(); }}
+      className={`column${isDropOver ? ' drag-over' : ''}${touchMode ? ' column--touch' : ''}`}
+      onDragOver={touchMode ? undefined : handleColumnDragOver}
+      onDragLeave={touchMode ? undefined : handleDragLeave}
+      onDrop={
+        touchMode
+          ? undefined
+          : (e) => {
+              e.preventDefault();
+              onDrop();
+            }
+      }
     >
       <div className="col-header">
         <div className="col-top">
@@ -114,9 +125,11 @@ export function KanbanColumn({
                 opportunity={opp}
                 isWon={isWon}
                 isDragging={isDraggingThis}
+                touchMode={touchMode}
                 onClick={() => onCardClick(opp)}
                 onDelete={() => onCardDelete(opp.id)}
                 onSchedule={(existing) => onCardSchedule(opp, existing)}
+                onMove={onCardMove ? () => onCardMove(opp) : undefined}
                 onDragStart={() => onDragStart(opp.id)}
                 onDragEnd={onDragEnd}
                 onDragOver={(e) => handleCardDragOver(e, opp.id)}
@@ -131,7 +144,9 @@ export function KanbanColumn({
         )}
 
         {opportunities.length === 0 && !isDropOver && (
-          <div className="col-empty">Arraste deals aqui</div>
+          <div className="col-empty">
+            {touchMode ? 'Nenhum deal neste estágio' : 'Arraste deals aqui'}
+          </div>
         )}
       </div>
     </div>
