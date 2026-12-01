@@ -145,16 +145,47 @@
   .impexp-grid {
     grid-template-columns: 1fr;
   }
-}
 
-@media (max-width: 960px) {
   .settings-two-col {
     flex-direction: column;
   }
+
   .settings-left {
     flex: none;
     width: 100%;
     min-width: 0;
+  }
+}
+
+@media (max-width: 899px) {
+  .settings-body {
+    padding: 12px;
+    gap: 16px;
+  }
+
+  .settings-left,
+  .settings-right {
+    min-width: 0;
+    width: 100%;
+    flex: none;
+  }
+
+  .settings-section-header {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+
+  .settings-section-body,
+  .settings-section-content {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .settings-page input,
+  .settings-page select,
+  .settings-page textarea {
+    font-size: 16px;
+    min-height: 44px;
   }
 }
 

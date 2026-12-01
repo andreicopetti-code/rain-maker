@@ -1,0 +1,119 @@
+'use client';
+
+import { useEffect, useId, useRef } from 'react';
+import { usePathname } from 'next/navigation';
+import { usePageCache } from '@/components/AppPageCache';
+import { HeaderNavLink } from '@/components/HeaderNavLink';
+import { IconMoon, IconSun, moreItemIcon } from '@/components/mobile/nav-icons';
+import { useTheme } from '@/components/ThemeProvider';
+import { MOBILE_MORE_ITEMS } from '@/lib/nav/mobile-nav';
+
+type Props = {
+  open: boolean;
+  onClose: () => void;
+  unreadEmails: number;
+};
+
+export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
+  const titleId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const skipCloseRef = useRef(true);
+  const pathname = usePathname();
+  const { activeNavKey } = usePageCache();
+  const { theme, toggleTheme } = useTheme();
+  const nav = activeNavKey ?? pathname;
+
+  useEffect(() => {
+    if (!open) {
+      skipCloseRef.current = true;
+      return;
+    }
+
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') onClose();
+    }
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    panelRef.current?.querySelector<HTMLElement>('a, button')?.focus();
+
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [open, onClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (skipCloseRef.current) {
+      skipCloseRef.current = false;
+      return;
+    }
+    onClose();
+  }, [pathname, open, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="mobile-more-root" role="presentation">
+      <button
+        type="button"
+        className="mobile-more-backdrop"
+        aria-label="Fechar menu"
+        onClick={onClose}
+      />
+      <div
+        ref={panelRef}
+        className="mobile-more-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
+        <div className="mobile-more-handle" aria-hidden />
+        <div className="mobile-more-header">
+          <h2 id={titleId} className="mobile-more-title">
+            Mais
+          </h2>
+          <button type="button" className="mobile-more-close" onClick={onClose}>
+            Fechar
+          </button>
+        </div>
+
+        <nav className="mobile-more-nav" aria-label="Mais módulos">
+          {MOBILE_MORE_ITEMS.map((item) => {
+            const active = nav === item.href || nav.startsWith(`${item.href}/`);
+            return (
+              <HeaderNavLink
+                key={item.href}
+                href={item.href}
+                active={active}
+                ariaLabel={item.ariaLabel}
+                className="mobile-more-link"
+              >
+                <span className="mobile-more-link-icon">{moreItemIcon(item.href, 20)}</span>
+                <span className="mobile-more-link-label">{item.label}</span>
+                {item.badgeKey === 'emails' && unreadEmails > 0 ? (
+                  <span className="mobile-more-badge">
+                    {unreadEmails > 99 ? '99+' : unreadEmails}
+                  </span>
+                ) : null}
+              </HeaderNavLink>
+            );
+          })}
+        </nav>
+
+        <div className="mobile-more-footer">
+          <button
+            type="button"
+            className="mobile-more-theme"
+            onClick={toggleTheme}
+            aria-label={theme === 'dark' ? 'Ativar modo claro' : 'Ativar modo escuro'}
+          >
+            {theme === 'dark' ? <IconSun size={18} /> : <IconMoon size={18} />}
+            <span>{theme === 'dark' ? 'Modo claro' : 'Modo escuro'}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

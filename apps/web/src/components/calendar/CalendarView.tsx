@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useTransition, useEffect, useRef } from 'react';
+import { useState, useMemo, useTransition, useEffect, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   toggleCalendarEventDone,
@@ -22,11 +22,12 @@ import {
   todayInAppTz,
 } from '@/lib/appointments/datetime';
 import { formatPhoneBr, phoneTelHref } from '@/lib/contacts/format-phone';
+import { useIsMobileShell } from '@/lib/nav/use-is-mobile-shell';
 import { memberDisplayName } from '@/lib/org/member-display';
 import type { CalendarEvent } from '@/app/agenda/actions';
 import type { OrgMember } from '@/components/board/types';
 
-type View = 'mes' | 'semana';
+type View = 'mes' | 'semana' | 'lista';
 type SidePanel = 'none' | 'pipeline' | 'overdue';
 type PersonFilter = 'all' | string;
 
@@ -136,16 +137,25 @@ export function CalendarView({
 }: Props) {
   const router = useRouter();
   const [, startTransition] = useTransition();
+  const isMobile = useIsMobileShell();
+  const mobileDefaultApplied = useRef(false);
 
   const today = new Date();
   const [view, setView] = useState<View>('mes');
   const [year, setYear] = useState(today.getFullYear());
   const [month, setMonth] = useState(today.getMonth()); // 0-indexed
+  const [listaDate, setListaDate] = useState(() => isoDate(today));
   const [weekStart, setWeekStart] = useState(() => {
     const d = new Date(today);
     d.setDate(d.getDate() - d.getDay()); // Sunday
     return d;
   });
+
+  useLayoutEffect(() => {
+    if (!isMobile || mobileDefaultApplied.current) return;
+    mobileDefaultApplied.current = true;
+    setView('lista');
+  }, [isMobile]);
   const [events, setEvents] = useState<CalendarEvent[]>(initialEvents);
   const [modalOpen, setModalOpen] = useState(false);
   const [editEvent, setEditEvent] = useState<CalendarEvent | null>(null);
@@ -369,11 +379,20 @@ export function CalendarView({
     const d = new Date(today);
     d.setDate(d.getDate() - d.getDay());
     setWeekStart(new Date(d));
+    setListaDate(isoDate(today));
   }
 
   // Week navigation
   function prevWeek() { setWeekStart(d => { const n = new Date(d); n.setDate(n.getDate() - 7); return n; }); }
   function nextWeek() { setWeekStart(d => { const n = new Date(d); n.setDate(n.getDate() + 7); return n; }); }
+
+  function shiftListaDay(delta: number) {
+    setListaDate((prev) => {
+      const d = new Date(`${prev}T12:00:00`);
+      d.setDate(d.getDate() + delta);
+      return isoDate(d);
+    });
+  }
 
   const showPersonFilter = members.length > 1;
 
@@ -432,12 +451,33 @@ export function CalendarView({
   const todayKey = isoDate(today);
 
   /* ── Header label ───────────────────────────────────────────────────── */
-  const headerLabel = view === 'mes'
-    ? `${MONTH_NAMES[month]} ${year}`
-    : (() => {
-        const end = new Date(weekStart); end.setDate(end.getDate() + 6);
-        return `${weekStart.getDate()}/${weekStart.getMonth()+1} – ${end.getDate()}/${end.getMonth()+1}/${end.getFullYear()}`;
-      })();
+  const headerLabel =
+    view === 'mes'
+      ? `${MONTH_NAMES[month]} ${year}`
+      : view === 'lista'
+        ? (() => {
+            const d = new Date(`${listaDate}T12:00:00`);
+            const label = d.toLocaleDateString('pt-BR', {
+              weekday: 'short',
+              day: '2-digit',
+              month: 'short',
+            });
+            return label;
+          })()
+        : (() => {
+            const end = new Date(weekStart);
+            end.setDate(end.getDate() + 6);
+            return `${weekStart.getDate()}/${weekStart.getMonth() + 1} – ${end.getDate()}/${end.getMonth() + 1}/${end.getFullYear()}`;
+          })();
+
+  const listaDays = useMemo(() => {
+    const start = new Date(`${listaDate}T12:00:00`);
+    return Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      return d;
+    });
+  }, [listaDate]);
 
   const MAX_VISIBLE = 3;
 
@@ -491,30 +531,43 @@ export function CalendarView({
     setSidePanel((prev) => (prev === panel ? 'none' : panel));
   }
 
+  function navPrev() {
+    if (view === 'mes') prevMonth();
+    else if (view === 'semana') prevWeek();
+    else shiftListaDay(-1);
+  }
+
+  function navNext() {
+    if (view === 'mes') nextMonth();
+    else if (view === 'semana') nextWeek();
+    else shiftListaDay(1);
+  }
+
   return (
-    <div className="cal-wrap" style={{ flexDirection: 'row', padding: 0 }}>
+    <div className={`cal-wrap${isMobile ? ' cal-wrap--touch' : ''}`} style={{ flexDirection: 'row', padding: 0 }}>
     {/* ── Main calendar column ── */}
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '16px 20px', minWidth: 0, overflow: 'hidden' }}>
+    <div className="cal-main-col" style={{ flex: 1, display: 'flex', flexDirection: 'column', padding: '16px 20px', minWidth: 0, overflow: 'hidden' }}>
       {/* ── Toolbar ── */}
       <div className="cal-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button className="cal-nav-btn" onClick={view === 'mes' ? prevMonth : prevWeek}>‹</button>
+        <div className="cal-toolbar-nav">
+          <button type="button" className="cal-nav-btn" onClick={navPrev}>‹</button>
           <span className="cal-month-label">{headerLabel}</span>
-          <button className="cal-nav-btn" onClick={view === 'mes' ? nextMonth : nextWeek}>›</button>
-          <button className="btn-ghost" style={{ padding: '4px 12px', fontSize: 12 }} onClick={goToday}>Hoje</button>
+          <button type="button" className="cal-nav-btn" onClick={navNext}>›</button>
+          <button type="button" className="btn-ghost cal-today-btn" onClick={goToday}>Hoje</button>
         </div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          {(['mes', 'semana'] as View[]).map((v) => (
+        <div className="cal-toolbar-views">
+          {(['lista', 'semana', 'mes'] as View[]).map((v) => (
             <button
               key={v}
+              type="button"
               className={`cal-view-btn${view === v ? ' active' : ''}`}
               onClick={() => setView(v)}
             >
-              {v === 'mes' ? 'Mês' : 'Semana'}
+              {v === 'mes' ? 'Mês' : v === 'semana' ? 'Semana' : 'Lista'}
             </button>
           ))}
         </div>
-        <div style={{ display: 'flex', gap: 8, marginLeft: 'auto', alignItems: 'center' }}>
+        <div className="cal-toolbar-actions">
           {showPersonFilter && (
             <select
               className="cal-person-filter"
@@ -535,6 +588,7 @@ export function CalendarView({
             </select>
           )}
           <button
+            type="button"
             className={`cal-view-btn${sidePanel === 'overdue' ? ' active' : ''}${overdueEvents.length > 0 ? ' cal-view-btn--warn' : ''}`}
             onClick={() => toggleSidePanel('overdue')}
             title="Compromissos atrasados"
@@ -542,24 +596,27 @@ export function CalendarView({
             Atrasados{overdueEvents.length > 0 ? ` (${overdueEvents.length})` : ''}
           </button>
           <button
-            className={`cal-view-btn${sidePanel === 'pipeline' ? ' active' : ''}`}
+            type="button"
+            className={`cal-view-btn cal-pipeline-toggle${sidePanel === 'pipeline' ? ' active' : ''}`}
             onClick={() => toggleSidePanel('pipeline')}
             title="Abrir painel pipeline"
           >
             Pipeline
           </button>
-          <button className="btn-primary" style={{ padding: '6px 14px', fontSize: 12 }} onClick={() => openCreate()}>
-            + Novo Evento
+          <button type="button" className="btn-primary cal-new-event-btn" onClick={() => openCreate(view === 'lista' ? listaDate : undefined)}>
+            + Novo
           </button>
         </div>
       </div>
 
       {/* ── Week-days header ── */}
-      <div className="cal-weekdays">
-        {WEEK_DAYS.map((d) => (
-          <div key={d} className="cal-weekday">{d}</div>
-        ))}
-      </div>
+      {view !== 'lista' ? (
+        <div className="cal-weekdays">
+          {WEEK_DAYS.map((d) => (
+            <div key={d} className="cal-weekday">{d}</div>
+          ))}
+        </div>
+      ) : null}
 
       {/* ── Month Grid ── */}
       {view === 'mes' && (
@@ -659,6 +716,69 @@ export function CalendarView({
                   )}
                 </div>
               </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── Lista (mobile-first) ── */}
+      {view === 'lista' && (
+        <div className="cal-lista">
+          {listaDays.map((date) => {
+            const key = isoDate(date);
+            const isToday = key === todayKey;
+            const dayEvents = eventsByDate.get(key) ?? [];
+            const dayLabel = date.toLocaleDateString('pt-BR', {
+              weekday: 'long',
+              day: '2-digit',
+              month: 'short',
+            });
+            return (
+              <section key={key} className={`cal-lista-day${isToday ? ' today' : ''}`}>
+                <div className="cal-lista-day-head">
+                  <h3 className="cal-lista-day-title">
+                    {dayLabel}
+                    {isToday ? <span className="cal-lista-today-pill">Hoje</span> : null}
+                  </h3>
+                  <button
+                    type="button"
+                    className="cal-lista-add"
+                    onClick={() => openCreate(key)}
+                  >
+                    +
+                  </button>
+                </div>
+                {dayEvents.length === 0 ? (
+                  <p className="cal-lista-empty">Sem compromissos</p>
+                ) : (
+                  <ul className="cal-lista-events">
+                    {dayEvents.map((ev) => {
+                      const tipo = APPOINTMENT_TIPOS.find((t) => t.id === ev.tipo);
+                      const display = getApptDisplay(ev.tipo, ev.scheduled_at, ev.done);
+                      const name = eventDisplayName(ev);
+                      return (
+                        <li key={ev.id}>
+                          <button
+                            type="button"
+                            className={`cal-lista-item${ev.done ? ' done' : ''} ${display.statusClass}`}
+                            style={apptTipoStyle(display.tipoAccent)}
+                            onClick={() => openEdit(ev)}
+                          >
+                            <span className="cal-lista-time">{fmtTime(ev.scheduled_at)}</span>
+                            <span className="cal-lista-body">
+                              <span className="cal-lista-name">{name}</span>
+                              <span className="cal-lista-tipo">
+                                <AppointmentTipoIcon tipo={ev.tipo} badge />
+                                {tipo?.label ?? ev.tipo}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
             );
           })}
         </div>

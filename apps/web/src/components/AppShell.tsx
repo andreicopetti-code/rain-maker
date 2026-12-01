@@ -5,10 +5,11 @@ import { usePathname } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
 import { AppPageCachePanes, AppPageCacheProvider } from '@/components/AppPageCache';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
+import { MobileTabBar } from '@/components/mobile/MobileTabBar';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { FunnelChromeProvider } from '@/lib/funnel/funnel-chrome-context';
 
-const PUBLIC_PREFIXES = ['/', '/login', '/register', '/auth', '/precos', '/billing', '/convite'];
+const PUBLIC_PREFIXES = ['/', '/login', '/register', '/auth', '/precos', '/convite'];
 
 function isPublicRoute(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -34,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="app-shell-content">
               <AppPageCachePanes>{children}</AppPageCachePanes>
             </div>
+            <MobileTabBar />
           </div>
         </AppPageCacheProvider>
       </FunnelChromeProvider>

@@ -1,0 +1,40 @@
+# RainMaker Mobile — fluxo oficial
+
+Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br](https://www.rainmaker.ia.br), no mesmo `apps/web`.
+
+## Decisões
+
+| Item | Valor |
+|------|--------|
+| Forma | Web responsiva/adaptativa (sem app nativo nesta fase) |
+| Breakpoint do shell | `max-width: 899px` |
+| Nav mobile | Bottom tabs: Funil, Agenda, Contatos, Empresas, RM IA + sheet Mais |
+| Desktop | Preservado ≥900px |
+| PWA | `public/manifest.webmanifest` + ícones 192/512 + apple-touch-icon |
+
+## Fases
+
+| Fase | Status | Entrega |
+|------|--------|---------|
+| 0 Fundações | Feito | Este doc |
+| 1 Shell | Feito | Bottom tabs + header compacto + Mais |
+| 2 Funil | Feito | Uma etapa por tela + swipe (sem rail) + FAB; CSS evita flash desktop |
+| 3 Contatos + Agenda | Feito | Cards + vista Lista |
+| 4 Empresas + RM IA | Feito | Layouts empilhados |
+| 5 Dashboard + E-mails | Feito | 1 coluna + lista→detalhe |
+| 6 Config + PWA | Feito | Settings/billing mobile + installável |
+| 7 Hardening | Feito | Inputs 16px iOS, billing no shell, safe-area |
+
+## Smoke rápido (mobile)
+
+1. Tabs: Funil → Agenda → Contatos → Empresas → RM IA → Mais  
+2. Funil: deslizar entre estágios, Mover discreto, FAB +, modal sheet; sem flash desktop  
+3. Contatos em cards; Agenda em Lista  
+4. E-mails: abrir e voltar  
+5. Billing pelo Mais mantém tab bar  
+6. Desktop 1280×800 inalterado  
+7. (Opcional) Add to Home Screen via manifest  
+
+## Ritual de PR
+
+Viewports 390×844 e 430×932 + regressão desktop 1280×800.

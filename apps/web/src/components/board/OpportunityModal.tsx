@@ -40,6 +40,7 @@ import {
 } from '@/lib/appointments/datetime';
 import type { FunnelStageConfig } from '@/lib/funnel/stage-config';
 import { isLostStage } from '@/lib/ceo/stage-utils';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
 
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
 function fmtDate(iso: string) {
@@ -419,8 +420,9 @@ export function OpportunityModal({
   }
 
   return (
+    <OverlayPortal open={open}>
     <div className="overlay open" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal--deal" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="modal-header">
           <span className="modal-title">{opportunity ? 'Editar Deal' : 'Novo Deal'}</span>
@@ -444,10 +446,9 @@ export function OpportunityModal({
             {/* ── CNPJ / CPF ── */}
             <div className="form-group">
               <label className="form-label">{form.contact_tipo_pessoa === 'pj' ? 'CNPJ' : 'CPF'}</label>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div className="form-inline-row">
                 <input
                   className="form-input"
-                  style={{ flex: 1 }}
                   placeholder={form.contact_tipo_pessoa === 'pj' ? '00.000.000/0001-00' : '000.000.000-00'}
                   value={form.contact_cnpj ?? ''}
                   onChange={(e) => { set({ contact_cnpj: e.target.value }); setRfbResult(null); setRfbError(null); }}
@@ -866,5 +867,6 @@ export function OpportunityModal({
         </form>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

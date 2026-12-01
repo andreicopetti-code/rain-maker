@@ -437,13 +437,62 @@
   50% { opacity: 1; }
 }
 
-@media (max-width: 900px) {
+.contact-mobile-meta {
+  display: none;
+}
+
+@media (max-width: 899px) {
   .contacts-toolbar {
-    padding: 8px 16px;
+    padding: 8px 12px;
     gap: 8px;
+    flex-wrap: wrap;
   }
 
   .contacts-body {
-    padding: 12px 16px 20px;
+    padding: 10px 12px 20px;
+    overflow-x: hidden;
+  }
+
+  .contacts-header-row {
+    display: none;
+  }
+
+  .alpha-group {
+    min-width: 0;
+    margin-bottom: 16px;
+  }
+
+  .contact-row {
+    min-width: 0;
+    grid-template-columns: 40px minmax(0, 1fr) 36px;
+    gap: 8px 10px;
+    padding: 12px;
+    min-height: 64px;
+  }
+
+  .contact-cell--desktop,
+  .contact-stage--desktop {
+    display: none;
+  }
+
+  .contact-mobile-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 4px;
+    font-size: 12px;
+    color: var(--text2);
+  }
+
+  .contact-stage--inline {
+    font-size: 10px;
+    padding: 2px 8px;
+  }
+
+  .contact-avatar {
+    width: 40px;
+    height: 40px;
+    font-size: 12px;
   }
 }

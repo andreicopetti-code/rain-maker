@@ -62,3 +62,19 @@ npm run test:member-limits -- --cleanup-seed
 - Manual: **8/8 passou** (ou falhas documentadas e corrigidas)
 
 Só então seguir para **Fase 2** (`docs/LAUNCH_CHECKLIST.md` → Produção).
+
+---
+
+## Mobile (viewport smartphone)
+
+Ver checklist completo em **[docs/MOBILE.md](./MOBILE.md)**.
+
+| # | Fluxo |
+|---|--------|
+| M1 | Bottom tabs primárias + sheet Mais |
+| M2 | Funil: rail de estágio + Mover |
+| M3 | Contatos em cards; Agenda Lista |
+| M4 | E-mails lista → detalhe → Voltar |
+| M5 | Billing pelo Mais com tab bar |
+| M6 | Desktop ≥900px inalterado |
+| M7 | PWA: manifest em `/manifest.webmanifest` |

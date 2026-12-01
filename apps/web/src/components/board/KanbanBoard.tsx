@@ -15,12 +15,14 @@ import { resolveStageId, visibleStages } from '@/lib/funnel/stage-config';
 import { isLostStage } from '@/lib/ceo/stage-utils';
 import { KanbanColumn } from './KanbanColumn';
 import { LostReasonModal } from './LostReasonModal';
+import { MobileMoveStageSheet } from './MobileMoveStageSheet';
 import { OpportunityModal } from './OpportunityModal';
 import {
   AppointmentQuickModal,
   type AppointmentQuickSeed,
 } from './AppointmentQuickModal';
 import { suggestNextApptDateKey } from '@/lib/appointments/datetime';
+import { useIsMobileShell } from '@/lib/nav/use-is-mobile-shell';
 import type { FunnelData, NextAppointment, OrgMember, OpportunityItem } from './types';
 
 type Props = {
@@ -47,6 +49,7 @@ export function KanbanBoard({
   const searchParams = useSearchParams();
   const openedDealRef = useRef<string | null>(null);
   const { search, register, unregister } = useFunnelChrome();
+  const isMobile = useIsMobileShell();
   const stages = useMemo(() => buildVisibleStages(funnel.stageConfig), [funnel.stageConfig]);
   const allStages = useMemo(() => visibleStages(funnel.stageConfig), [funnel.stageConfig]);
 
@@ -59,6 +62,10 @@ export function KanbanBoard({
   const [schedOpp, setSchedOpp] = useState<OpportunityItem | null>(null);
   const [schedExisting, setSchedExisting] = useState<NextAppointment | null | undefined>(undefined);
   const [schedSeed, setSchedSeed] = useState<AppointmentQuickSeed | null>(null);
+  const [mobileStageId, setMobileStageId] = useState(
+    () => stages[0]?.id ?? funnel.stageConfig[0]?.id ?? '',
+  );
+  const [moveOpp, setMoveOpp] = useState<OpportunityItem | null>(null);
   const [nextPrompt, setNextPrompt] = useState<{
     opportunityId: string;
     name: string;
@@ -70,6 +77,63 @@ export function KanbanBoard({
     dealName: string;
   } | null>(null);
   const [, startTransition] = useTransition();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const ignoreBoardScrollSync = useRef(false);
+
+  useEffect(() => {
+    if (!stages.some((s) => s.id === mobileStageId)) {
+      setMobileStageId(stages[0]?.id ?? '');
+    }
+  }, [stages, mobileStageId]);
+
+  function scrollBoardToStage(stageId: string, behavior: ScrollBehavior = 'smooth') {
+    const board = boardRef.current;
+    if (!board) return;
+    const idx = stages.findIndex((s) => s.id === stageId);
+    if (idx < 0) return;
+    ignoreBoardScrollSync.current = true;
+    const left = idx * board.clientWidth;
+    if (typeof board.scrollTo === 'function') {
+      board.scrollTo({ left, behavior });
+    } else {
+      board.scrollLeft = left;
+    }
+    window.setTimeout(() => {
+      ignoreBoardScrollSync.current = false;
+    }, behavior === 'smooth' ? 420 : 50);
+  }
+
+  function selectMobileStage(stageId: string) {
+    setMobileStageId(stageId);
+    scrollBoardToStage(stageId);
+  }
+
+  useEffect(() => {
+    if (!isMobile) return;
+    const board = boardRef.current;
+    if (!board) return;
+
+    function syncFromScroll() {
+      if (ignoreBoardScrollSync.current || !board) return;
+      const width = board.clientWidth;
+      if (width <= 0) return;
+      const idx = Math.round(board.scrollLeft / width);
+      const stage = stages[Math.max(0, Math.min(stages.length - 1, idx))];
+      if (stage && stage.id !== mobileStageId) {
+        setMobileStageId(stage.id);
+      }
+    }
+
+    board.addEventListener('scroll', syncFromScroll, { passive: true });
+    return () => board.removeEventListener('scroll', syncFromScroll);
+  }, [isMobile, stages, mobileStageId]);
+
+  // Ao entrar no modo mobile / mudar lista de estágios, alinhar coluna ativa.
+  useEffect(() => {
+    if (!isMobile || !mobileStageId) return;
+    scrollBoardToStage(mobileStageId, 'auto');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- só realinha quando shell/estágios mudam
+  }, [isMobile, stages]);
 
   function dealDisplayName(opp: OpportunityItem) {
     return opp.contact?.company || opp.contact?.name || opp.title;
@@ -288,47 +352,77 @@ export function KanbanBoard({
     applyMove(id, { stage: targetStage, beforeId }, reason);
   }
 
+  function requestMobileMove(opp: OpportunityItem) {
+    setMoveOpp(opp);
+  }
+
+  function confirmMobileMove(targetStage: string) {
+    if (!moveOpp) return;
+    const opp = moveOpp;
+    setMoveOpp(null);
+    if (opp.stage === targetStage) return;
+
+    if (isLostStage(targetStage, funnel.stageConfig)) {
+      setLostMove({
+        id: opp.id,
+        targetStage,
+        beforeId: null,
+        dealName: dealDisplayName(opp),
+      });
+      return;
+    }
+
+    applyMove(opp.id, { stage: targetStage, beforeId: null });
+    selectMobileStage(targetStage);
+  }
+
   const isAdmin = userRole === 'admin';
   const showMemberEmptyHint = !isAdmin && opportunities.length === 0;
 
   return (
-    <div className="board-main">
+    <div className="board-main board-main--touch">
       {showMemberEmptyHint && (
         <div
-          style={{
-            margin: '0 0 12px',
-            padding: '12px 16px',
-            borderRadius: 10,
-            background: 'var(--blue-bg)',
-            border: '1px solid #B6D4F5',
-            color: 'var(--text2)',
-            fontSize: 13,
-            lineHeight: 1.5,
-          }}
+          className="board-member-hint"
         >
           Você está em <strong>{organizationName ?? 'sua equipe'}</strong> como membro.
           Só aparecem negócios sob sua responsabilidade — use <strong>+ Novo deal</strong> para cadastrar o primeiro.
         </div>
       )}
-      <div className="board">
+      <div
+        ref={boardRef}
+        className="board board--touch"
+      >
         {stages.map((stage) => (
-          <KanbanColumn
-            key={stage.id}
-            stage={stage}
-            stageConfig={funnel.stageConfig}
-            opportunities={byStage.get(stage.id) ?? []}
-            draggingId={draggingId}
-            dropTarget={dropTarget}
-            onDragStart={setDraggingId}
-            onDragEnd={() => { setDraggingId(null); setDropTarget(null); }}
-            onSetDropTarget={setDropTarget}
-            onDrop={handleDrop}
-            onCardClick={openEdit}
-            onCardDelete={handleCardDelete}
-            onCardSchedule={(opp, existing) => openSchedule(opp, existing)}
-          />
+          <div key={stage.id} className="board-stage-slide" data-stage-id={stage.id}>
+            <KanbanColumn
+              stage={stage}
+              stageConfig={funnel.stageConfig}
+              opportunities={byStage.get(stage.id) ?? []}
+              draggingId={draggingId}
+              dropTarget={dropTarget}
+              touchMode={isMobile}
+              onDragStart={setDraggingId}
+              onDragEnd={() => { setDraggingId(null); setDropTarget(null); }}
+              onSetDropTarget={setDropTarget}
+              onDrop={handleDrop}
+              onCardClick={openEdit}
+              onCardDelete={handleCardDelete}
+              onCardSchedule={(opp, existing) => openSchedule(opp, existing)}
+              onCardMove={requestMobileMove}
+            />
+          </div>
         ))}
       </div>
+
+      <button
+        type="button"
+        className="funnel-fab"
+        aria-label="Novo deal"
+        onClick={() => openCreate(mobileStageId || stages[0]?.id || '')}
+      >
+        +
+      </button>
 
       {schedOpp && (
         <AppointmentQuickModal
@@ -412,6 +506,17 @@ export function KanbanBoard({
         dealName={lostMove?.dealName ?? ''}
         onCancel={() => setLostMove(null)}
         onConfirm={confirmLostMove}
+      />
+
+      <MobileMoveStageSheet
+        open={!!moveOpp}
+        opportunity={moveOpp}
+        stages={stages}
+        currentStageId={
+          moveOpp ? resolveStageId(moveOpp.stage, funnel.stageConfig) : mobileStageId
+        }
+        onClose={() => setMoveOpp(null)}
+        onSelect={confirmMobileMove}
       />
 
       <OpportunityModal

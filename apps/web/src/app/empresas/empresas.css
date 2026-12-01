@@ -735,3 +735,55 @@
   max-width: min(90vw, 420px);
   text-align: center;
 }
+
+@media (max-width: 899px) {
+  .cnpj-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .cnpj-topbar-left,
+  .cnpj-topbar-right {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .cnpj-input-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .cnpj-input {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .cnpj-body {
+    padding: 12px;
+  }
+
+  .cnpj-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cnpj-card-actions {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .cnpj-action-btn {
+    min-height: 44px;
+    flex: 1;
+  }
+
+  .cnpj-btn-detail {
+    min-height: 44px;
+    width: 100%;
+  }
+
+  .cnpj-toast {
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+}
