@@ -106,27 +106,39 @@ function ContactRow({
         {item.isPJ && item.legalName && item.legalName !== item.displayName ? (
           <div className="contact-sub">{item.legalName}</div>
         ) : null}
+        <div className="contact-mobile-meta">
+          {item.phone ? <span>{item.phone}</span> : null}
+          {item.cityUf ? <span>{item.cityUf}</span> : null}
+          {item.stageLabel ? (
+            <span
+              className="contact-stage contact-stage--inline"
+              style={{ background: item.stageBg ?? undefined, color: item.stageText ?? undefined }}
+            >
+              {item.stageLabel}
+            </span>
+          ) : null}
+        </div>
       </div>
-      <div className="contact-cell contact-mono">{item.doc}</div>
-      <div className="contact-cell">
+      <div className="contact-cell contact-mono contact-cell--desktop">{item.doc}</div>
+      <div className="contact-cell contact-cell--desktop">
         {item.isPJ && !item.contactPerson ? (
           <span className="contact-decisor-hint">Ver Decisor</span>
         ) : (
           item.contactPerson || (item.isPJ ? '—' : item.displayName)
         )}
       </div>
-      <div className="contact-cell">{item.phone || '—'}</div>
-      <div className="contact-cell">{item.email || '—'}</div>
-      <div className="contact-cell">{item.cityUf || '—'}</div>
+      <div className="contact-cell contact-cell--desktop">{item.phone || '—'}</div>
+      <div className="contact-cell contact-cell--desktop">{item.email || '—'}</div>
+      <div className="contact-cell contact-cell--desktop">{item.cityUf || '—'}</div>
       {item.stageLabel ? (
         <span
-          className="contact-stage"
+          className="contact-stage contact-stage--desktop"
           style={{ background: item.stageBg ?? undefined, color: item.stageText ?? undefined }}
         >
           {item.stageLabel}
         </span>
       ) : (
-        <span className="contact-stage contact-stage-empty">—</span>
+        <span className="contact-stage contact-stage-empty contact-stage--desktop">—</span>
       )}
       <ContactRowMenu
         canEdit={Boolean(item.opportunityId)}
