@@ -25,6 +25,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | 5 Dashboard + E-mails | Feito | 1 coluna + lista→detalhe |
 | 6 Config + PWA | Feito | Settings/billing mobile + installável |
 | 7 Hardening | Feito | Inputs 16px iOS, billing no shell, safe-area |
+| Nav perf | Feito | Cache de abas monta só a tela ativa; lock de scroll com contador |
 
 ## Smoke rápido (mobile)
 

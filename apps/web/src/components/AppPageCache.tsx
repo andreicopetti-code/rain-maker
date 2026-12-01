@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import { MAIN_NAV_HREFS, navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
+import { navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
 
 type PageCacheContextValue = {
   /** Mostra imediatamente a versão em cache da rota (se existir). */
@@ -30,6 +30,9 @@ type PageCacheContextValue = {
 
 const PageCacheContext = createContext<PageCacheContextValue | null>(null);
 
+/** Quantas rotas manter no Map (LRU). Só 1 pane fica montado no DOM. */
+const CACHE_LIMIT = 4;
+
 export function usePageCache() {
   const ctx = useContext(PageCacheContext);
   if (!ctx) {
@@ -44,22 +47,35 @@ export function usePageCache() {
 }
 
 /**
- * Provider no shell (header + content) para keep-alive das abas do menu.
- * Na 2ª visita, mostra o snapshot em cache na hora; o Next atualiza em background.
+ * Provider no shell (header + content) para troca rápida das abas.
+ * Guarda snapshots em memória, mas monta **apenas a tela ativa** —
+ * evita funil/agenda/etc. rodando em background e travando o app.
  */
 export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const pageKey = navKeyFromPath(pathname);
 
   const cacheRef = useRef(new Map<MainNavHref, ReactNode>());
+  const lruRef = useRef<MainNavHref[]>([]);
   const [, bump] = useState(0);
   const [optimisticKey, setOptimisticKey] = useState<MainNavHref | null>(null);
+
+  const touchLru = useCallback((key: MainNavHref) => {
+    const lru = lruRef.current.filter((k) => k !== key);
+    lru.push(key);
+    while (lru.length > CACHE_LIMIT) {
+      const evict = lru.shift();
+      if (evict) cacheRef.current.delete(evict);
+    }
+    lruRef.current = lru;
+  }, []);
 
   const registerPage = useCallback((key: MainNavHref | null, node: ReactNode) => {
     if (!key) return;
     cacheRef.current.set(key, node);
-    bump((n) => n + 1);
-  }, []);
+    touchLru(key);
+    // Não bump a cada RSC — o pane ativo já recebe `children` direto.
+  }, [touchLru]);
 
   const hasCached = useCallback((href: string) => {
     const key = navKeyFromPath(href);
@@ -72,10 +88,11 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
     const key = navKeyFromPath(href);
     if (!key || !cacheRef.current.has(key)) return false;
     if (key === pageKey) return false;
+    touchLru(key);
     setOptimisticKey(key);
     bump((n) => n + 1);
     return true;
-  }, [pageKey]);
+  }, [pageKey, touchLru]);
 
   // Navegação real chegou — tira o overlay otimista.
   useLayoutEffect(() => {
@@ -113,7 +130,7 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Área de conteúdo: mantém panes visitados montados e troca na hora via cache. */
+/** Área de conteúdo: um único pane montado; cache só para troca instantânea. */
 export function AppPageCachePanes({ children }: { children: ReactNode }) {
   const ctx = useContext(PageCacheContext);
   const pathname = usePathname();
@@ -130,31 +147,19 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
   const { optimisticKey, getCached } = ctx;
   const displayKey = optimisticKey ?? pageKey;
 
-  const keys = MAIN_NAV_HREFS.filter(
-    (k) => k === displayKey || k === pageKey || getCached(k) != null,
-  );
+  const node =
+    optimisticKey && displayKey
+      ? (getCached(displayKey) ?? children)
+      : children;
 
   return (
     <div className="app-page-cache-stack">
-      {keys.map((key) => {
-        const active = key === displayKey;
-        const node =
-          key === pageKey && !optimisticKey
-            ? children
-            : (getCached(key) ?? null);
-        if (!node) return null;
-        return (
-          <div
-            key={key}
-            className="app-page-cache-pane"
-            hidden={!active}
-            aria-hidden={!active}
-            style={active ? undefined : { display: 'none' }}
-          >
-            {node}
-          </div>
-        );
-      })}
+      <div
+        key={displayKey ?? 'page'}
+        className="app-page-cache-pane"
+      >
+        {node}
+      </div>
     </div>
   );
 }

@@ -22,12 +22,22 @@ export function MobileTabBar() {
   const nav = activeNavKey ?? pathname;
   const moreActive = isMobileMoreRoute(nav) || moreOpen;
 
+  // Só no mount (e ao abrir “Mais”) — não a cada troca de aba.
   useEffect(() => {
+    let cancelled = false;
     startTransition(async () => {
-      const count = await getUnreadEmailCount();
-      setUnreadEmails(count);
+      try {
+        const count = await getUnreadEmailCount();
+        if (!cancelled) setUnreadEmails(count);
+      } catch {
+        /* ignore */
+      }
     });
-  }, [nav]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intencional: 1x por montagem do shell
+  }, []);
 
   return (
     <>
@@ -54,7 +64,17 @@ export function MobileTabBar() {
           aria-label="Mais"
           aria-expanded={moreOpen}
           aria-haspopup="dialog"
-          onClick={() => setMoreOpen(true)}
+          onClick={() => {
+            setMoreOpen(true);
+            startTransition(async () => {
+              try {
+                const count = await getUnreadEmailCount();
+                setUnreadEmails(count);
+              } catch {
+                /* ignore */
+              }
+            });
+          }}
         >
           <span className="mobile-tab-icon">
             <IconMore />

@@ -46,7 +46,9 @@ export function AppHeader() {
     for (const href of MAIN_NAV_HREFS) {
       router.prefetch(href);
     }
-  }, [router, pathname]);
+    // Prefetch 1x ao montar o shell — repetir a cada rota satura a rede no mobile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router]);
 
   useEffect(() => {
     startTransition(async () => {
