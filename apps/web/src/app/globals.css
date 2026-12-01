@@ -1095,7 +1095,32 @@ body {
   .board.board--touch .col-header,
   html[data-shell="mobile"] .board .col-header,
   .column--touch .col-header {
-    padding: 12px 14px 10px;
+    padding: 14px 14px 12px;
+    text-align: center;
+  }
+
+  .board.board--touch .col-top,
+  html[data-shell="mobile"] .board .col-top,
+  .column--touch .col-top {
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .board.board--touch .col-name,
+  html[data-shell="mobile"] .board .col-name,
+  .column--touch .col-name {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-align: center;
+  }
+
+  .board.board--touch .col-value,
+  html[data-shell="mobile"] .board .col-value,
+  .column--touch .col-value {
+    text-align: center;
+    font-size: 12px;
   }
 
   .board.board--touch .col-cards,
