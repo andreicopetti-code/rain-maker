@@ -900,3 +900,52 @@
   font-size: 13px;
   color: var(--red);
 }
+
+@media (max-width: 899px) {
+  .ceo-command-bar {
+    height: auto;
+    min-height: 44px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+    gap: 8px;
+    overflow-x: auto;
+  }
+
+  .ceo-cb-kpis {
+    order: 3;
+    flex: 1 1 100%;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+
+  .ceo-cb-classif {
+    overflow-x: auto;
+  }
+
+  .ceo-messages {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .ceo-input-area {
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+
+  .ceo-input {
+    min-height: 44px;
+    font-size: 16px; /* evita zoom iOS */
+  }
+
+  .ceo-send-btn {
+    min-height: 44px;
+    padding: 10px 14px;
+  }
+
+  .ceo-action-chip {
+    min-height: 36px;
+  }
+}
