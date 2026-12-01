@@ -37,6 +37,18 @@ type Props = {
 // drop target: { stage, beforeId } where beforeId=null means "end of column"
 type DropTarget = { stage: string; beforeId: string | null } | null;
 
+/**
+ * Memória curta da etapa mobile enquanto a rota ainda é /funil.
+ * Evita flash em "Leads" se o board remonta no meio da troca de aba.
+ * Ao sair do funil de verdade, limpa — voltar ao Funil recomeça em Leads.
+ */
+let funnelMobileStageMemory: string | null = null;
+
+function readFunnelStageMemory(stageIds: string[]): string | null {
+  if (!funnelMobileStageMemory) return null;
+  return stageIds.includes(funnelMobileStageMemory) ? funnelMobileStageMemory : null;
+}
+
 export function KanbanBoard({
   funnel,
   opportunities,
@@ -62,9 +74,10 @@ export function KanbanBoard({
   const [schedOpp, setSchedOpp] = useState<OpportunityItem | null>(null);
   const [schedExisting, setSchedExisting] = useState<NextAppointment | null | undefined>(undefined);
   const [schedSeed, setSchedSeed] = useState<AppointmentQuickSeed | null>(null);
-  const [mobileStageId, setMobileStageId] = useState(
-    () => stages[0]?.id ?? funnel.stageConfig[0]?.id ?? '',
-  );
+  const [mobileStageId, setMobileStageId] = useState(() => {
+    const fallback = stages[0]?.id ?? funnel.stageConfig[0]?.id ?? '';
+    return readFunnelStageMemory(stages.map((s) => s.id)) ?? fallback;
+  });
   const [moveOpp, setMoveOpp] = useState<OpportunityItem | null>(null);
   const [nextPrompt, setNextPrompt] = useState<{
     opportunityId: string;
@@ -83,10 +96,31 @@ export function KanbanBoard({
   mobileStageIdRef.current = mobileStageId;
   const stagesRef = useRef(stages);
   stagesRef.current = stages;
+  const pendingScrollStageRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    funnelMobileStageMemory = mobileStageId || null;
+  }, [mobileStageId]);
+
+  useEffect(() => {
+    return () => {
+      const stageId = mobileStageIdRef.current;
+      // Só conserva se a URL ainda for funil (remount na mesma visita).
+      // Ao ir para outra aba, zera — próximo Funil abre em Leads.
+      queueMicrotask(() => {
+        if (typeof window !== 'undefined' && window.location.pathname.startsWith('/funil')) {
+          funnelMobileStageMemory = stageId || null;
+        } else {
+          funnelMobileStageMemory = null;
+        }
+      });
+    };
+  }, []);
 
   useEffect(() => {
     if (!stages.some((s) => s.id === mobileStageId)) {
-      setMobileStageId(stages[0]?.id ?? '');
+      const remembered = readFunnelStageMemory(stages.map((s) => s.id));
+      setMobileStageId(remembered ?? stages[0]?.id ?? '');
     }
   }, [stages, mobileStageId]);
 
@@ -95,8 +129,15 @@ export function KanbanBoard({
     if (!board) return;
     const idx = stagesRef.current.findIndex((s) => s.id === stageId);
     if (idx < 0) return;
+    const width = board.clientWidth;
+    // Largura 0 (layout no meio da troca de aba) — não zerar scroll para "Leads".
+    if (width <= 0) {
+      pendingScrollStageRef.current = stageId;
+      return;
+    }
+    pendingScrollStageRef.current = null;
     ignoreBoardScrollSync.current = true;
-    const left = idx * board.clientWidth;
+    const left = idx * width;
     if (typeof board.scrollTo === 'function') {
       board.scrollTo({ left, behavior });
     } else {
@@ -109,6 +150,7 @@ export function KanbanBoard({
 
   function selectMobileStage(stageId: string) {
     setMobileStageId(stageId);
+    funnelMobileStageMemory = stageId;
     scrollBoardToStage(stageId, 'auto');
   }
 
@@ -134,9 +176,20 @@ export function KanbanBoard({
       });
     }
 
+    function flushPendingScroll() {
+      const pending = pendingScrollStageRef.current;
+      if (!pending || !board || board.clientWidth <= 0) return;
+      scrollBoardToStage(pending, 'auto');
+    }
+
     board.addEventListener('scroll', syncFromScroll, { passive: true });
+    window.addEventListener('resize', flushPendingScroll);
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(flushPendingScroll) : null;
+    ro?.observe(board);
     return () => {
       board.removeEventListener('scroll', syncFromScroll);
+      window.removeEventListener('resize', flushPendingScroll);
+      ro?.disconnect();
       if (raf) window.cancelAnimationFrame(raf);
     };
   }, [isMobile]);

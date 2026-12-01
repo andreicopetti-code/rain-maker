@@ -86,12 +86,14 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
 
   const showCached = useCallback((href: string) => {
     const key = navKeyFromPath(href);
-    if (!key || !cacheRef.current.has(key)) return false;
+    if (!key) return false;
     if (key === pageKey) return false;
-    touchLru(key);
+    const hit = cacheRef.current.has(key);
+    if (hit) touchLru(key);
+    // Sempre marca a aba destino — evita o funil "voltar" p/ Leads no meio da troca.
     setOptimisticKey(key);
     bump((n) => n + 1);
-    return true;
+    return hit;
   }, [pageKey, touchLru]);
 
   // Navegação real chegou — tira o overlay otimista.
@@ -100,7 +102,8 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   }, [pageKey]);
 
   const displayKey = optimisticKey ?? pageKey;
-  const instantFromCache = optimisticKey != null;
+  const instantFromCache =
+    optimisticKey != null && cacheRef.current.has(optimisticKey);
 
   const ctx = useMemo(
     () => ({
@@ -145,17 +148,18 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
   }
 
   const { optimisticKey, getCached } = ctx;
-  const displayKey = optimisticKey ?? pageKey;
+  const cachedOptimistic =
+    optimisticKey && optimisticKey !== pageKey ? getCached(optimisticKey) : undefined;
 
-  const node =
-    optimisticKey && displayKey
-      ? (getCached(displayKey) ?? children)
-      : children;
+  // Cache hit: troca imediata. Cache miss: mantém a tela atual (mesmo key)
+  // até a rota real chegar — não remonta o funil em Leads no meio do caminho.
+  const node = cachedOptimistic ?? children;
+  const paneKey = cachedOptimistic && optimisticKey ? optimisticKey : pageKey;
 
   return (
     <div className="app-page-cache-stack">
       <div
-        key={displayKey ?? 'page'}
+        key={paneKey ?? 'page'}
         className="app-page-cache-pane"
       >
         {node}
