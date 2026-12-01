@@ -56,7 +56,7 @@ export function AppHeader() {
   }, [isEmails]);
 
   return (
-    <header className="header">
+    <header className={`header${isFunil ? ' header--funnel' : ''}`}>
       <Link href="/funil" className="logo" prefetch>
         <div className="logo-icon">
           <Image src={APP_LOGO_PATH} alt={APP_NAME} width={40} height={40} priority />
@@ -66,7 +66,7 @@ export function AppHeader() {
         </span>
       </Link>
 
-      <h1 className="header-mobile-title">{pageTitle}</h1>
+      {!isFunil ? <h1 className="header-mobile-title">{pageTitle}</h1> : null}
 
       <nav className="header-nav" role="navigation" aria-label="Navegação principal">
         <HeaderNavLink href="/funil" active={isFunil} ariaLabel="Funil de vendas">

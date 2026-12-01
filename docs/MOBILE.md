@@ -18,7 +18,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 |------|--------|---------|
 | 0 Fundações | Feito | Este doc |
 | 1 Shell | Feito | Bottom tabs + header compacto + Mais |
-| 2 Funil | Feito | Rail de estágios + mover sem drag |
+| 2 Funil | Feito | Uma etapa por tela + swipe entre estágios + FAB novo deal |
 | 3 Contatos + Agenda | Feito | Cards + vista Lista |
 | 4 Empresas + RM IA | Feito | Layouts empilhados |
 | 5 Dashboard + E-mails | Feito | 1 coluna + lista→detalhe |
@@ -28,7 +28,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 ## Smoke rápido (mobile)
 
 1. Tabs: Funil → Agenda → Contatos → Empresas → RM IA → Mais  
-2. Funil: trocar estágio, Mover deal, abrir modal sheet  
+2. Funil: deslizar entre estágios (ou rail), Mover deal, FAB +, modal sheet  
 3. Contatos em cards; Agenda em Lista  
 4. E-mails: abrir e voltar  
 5. Billing pelo Mais mantém tab bar  

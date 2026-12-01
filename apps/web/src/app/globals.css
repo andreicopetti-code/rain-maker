@@ -720,23 +720,51 @@ body {
 
   .header-funnel-tools {
     gap: 6px;
-    margin-left: 0;
+    margin-left: auto;
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .header-actions {
+    flex-shrink: 0;
+  }
+
+  .header--funnel .header-mobile-title {
+    display: none;
+  }
+
+  /* FAB cobre “Novo deal” no funil — libera toque na busca/lixeira */
+  .header--funnel .btn-new-deal {
+    display: none;
   }
 
   .header-search-box {
-    width: 110px;
-    padding: 7px 10px;
-    font-size: 12px;
+    flex: 1;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 8px 12px;
+    font-size: 16px;
   }
 
   .header-search-box:focus {
-    width: 132px;
+    width: auto;
+  }
+
+  .btn-trash {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    flex-shrink: 0;
   }
 
   .btn-new-deal {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    flex-shrink: 0;
     padding: 0;
-    width: 34px;
-    min-width: 34px;
   }
 
   .btn-new-deal-full {
@@ -1004,19 +1032,31 @@ body {
   }
 
   /* ── Funil mobile (Fase 2) ─────────────────────────────────────────────── */
+  .mobile-stage-rail-wrap {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+
   .mobile-stage-rail {
     display: flex;
     gap: 8px;
-    flex-shrink: 0;
     overflow-x: auto;
-    padding: 10px 12px 8px;
-    border-bottom: 1px solid var(--border);
-    background: var(--surface);
+    padding: 10px 12px 4px;
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
   }
 
   .mobile-stage-rail::-webkit-scrollbar { display: none; }
+
+  .mobile-stage-swipe-hint {
+    margin: 0;
+    padding: 0 12px 8px;
+    font-size: 11px;
+    color: var(--text3);
+  }
 
   .mobile-stage-pill {
     flex: 0 0 auto;
@@ -1064,18 +1104,48 @@ body {
     opacity: .8;
   }
 
-  .board--touch,
-  html[data-shell="mobile"] .board {
-    padding: 0;
-    gap: 0;
-    overflow: hidden;
+  .board-main--touch {
+    position: relative;
+    flex: 1;
+    min-height: 0;
   }
 
-  .board--touch .column,
-  html[data-shell="mobile"] .board .column {
+  .board--touch {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 0;
+    gap: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scroll-behavior: smooth;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .board--touch::-webkit-scrollbar {
+    display: none;
+  }
+
+  .board--touch .board-stage-slide {
+    display: flex;
+    flex: 0 0 100%;
+    width: 100%;
     min-width: 100%;
     max-width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+
+  .board--touch .column {
     flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    height: 100%;
     border-radius: 0;
     border-left: none;
     border-right: none;
@@ -1087,8 +1157,10 @@ body {
   }
 
   .column--touch .col-cards {
-    padding: 10px 12px 16px;
+    padding: 10px 12px 88px;
     gap: 10px;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
   }
 
   .card--touch {
@@ -1096,8 +1168,8 @@ body {
   }
 
   .card--touch .card-delete {
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
     font-size: 18px;
   }
 
@@ -1105,18 +1177,41 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 36px;
-    padding: 0 12px;
+    min-height: 40px;
+    padding: 0 14px;
     margin-left: auto;
     border-radius: 8px;
     border: 1px solid var(--border2);
     background: var(--surface2);
     color: var(--text);
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 600;
     font-family: inherit;
     cursor: pointer;
     flex-shrink: 0;
+  }
+
+  .funnel-fab {
+    position: fixed;
+    right: 16px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 95;
+    width: 56px;
+    height: 56px;
+    border: none;
+    border-radius: 50%;
+    background: var(--blue);
+    color: #fff;
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+    box-shadow: var(--shadow-md);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .funnel-fab:active {
+    transform: scale(0.96);
   }
 
   .card--touch .card-appt-row {
@@ -1189,6 +1284,11 @@ body {
   .overlay {
     align-items: flex-end;
     padding: 0;
+    z-index: 240;
+  }
+
+  .mobile-more-root {
+    z-index: 250;
   }
 
   .modal,
@@ -1302,9 +1402,12 @@ body {
 /* Esconde controles só-mobile no desktop — em min-width, senão
    display:none sobrescreve o bloco @media (max-width: 899px). */
 @media (min-width: 900px) {
+  .mobile-stage-rail-wrap { display: none; }
   .mobile-stage-rail { display: none; }
   .card-move-btn { display: none; }
   .mobile-move-root { display: none; }
+  .funnel-fab { display: none; }
+  .board-stage-slide { display: contents; }
 }
 
 .stats-bar {
