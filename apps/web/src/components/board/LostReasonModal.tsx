@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
 
 type Props = {
   open: boolean;
@@ -28,6 +29,7 @@ export function LostReasonModal({ open, dealName, onCancel, onConfirm }: Props) 
   }
 
   return (
+    <OverlayPortal open={open}>
     <div className="overlay open" onClick={onCancel}>
       <div className="modal lost-reason-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
@@ -71,5 +73,6 @@ export function LostReasonModal({ open, dealName, onCancel, onConfirm }: Props) 
         </form>
       </div>
     </div>
+    </OverlayPortal>
   );
 }

@@ -1285,21 +1285,33 @@ body {
 
   .overlay {
     align-items: flex-end;
+    justify-content: stretch;
     padding: 0;
     z-index: 240;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    width: 100%;
+    max-width: 100vw;
   }
 
   .mobile-more-root {
     z-index: 250;
   }
 
+  /* Bottom sheet: largura = viewport, sem pan horizontal */
   .modal,
   .lost-reason-modal {
-    max-width: none;
     width: 100%;
+    max-width: 100%;
     max-height: min(92dvh, 92vh);
     border-radius: 16px 16px 0 0;
     transform: translateY(24px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    box-sizing: border-box;
   }
 
   .overlay.open .modal {
@@ -1309,16 +1321,72 @@ body {
   .modal-header {
     border-radius: 16px 16px 0 0;
     padding: 16px 16px 12px;
+    min-width: 0;
+  }
+
+  .modal-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .modal-body {
     padding: 14px 16px;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
   }
 
   .modal-footer {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
     flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+  }
+
+  .modal-footer-right {
+    flex-wrap: wrap;
+  }
+
+  .form-row.cols2 {
+    grid-template-columns: 1fr;
+  }
+
+  .form-group,
+  .form-input,
+  .form-select,
+  .form-textarea {
+    min-width: 0;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .type-toggle {
+    flex-wrap: wrap;
+  }
+
+  .type-btn {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    text-align: center;
+  }
+
+  .btn-cnpj-lookup {
+    flex-shrink: 1;
+    white-space: nowrap;
+    max-width: 42%;
+    justify-content: center;
+  }
+
+  .tier-selector {
+    gap: 6px;
+  }
+
+  .tier-opt {
+    min-width: 0;
+    flex: 1 1 calc(33.333% - 6px);
   }
 
   .board-member-hint {
@@ -1633,11 +1701,14 @@ body {
   background: var(--surface);
   border-radius: var(--radius-lg);
   width: 100%; max-width: 500px; max-height: 92vh;
+  overflow-x: hidden;
   overflow-y: auto;
   box-shadow: var(--shadow-md);
   transform: translateY(16px);
   transition: transform .2s;
+  box-sizing: border-box;
 }
+.modal--deal { max-width: 560px; }
 .overlay.open .modal { transform: translateY(0); }
 
 .modal-header {
@@ -1666,7 +1737,18 @@ body {
 
 .form-row { display: grid; gap: 10px; }
 .form-row.cols2 { grid-template-columns: 1fr 1fr; }
-.form-group { display: flex; flex-direction: column; gap: 4px; }
+.form-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.form-inline-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  min-width: 0;
+  max-width: 100%;
+}
+.form-inline-row .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .form-hint {
   margin: 4px 0 0;
   font-size: 11px;

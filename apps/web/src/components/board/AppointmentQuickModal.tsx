@@ -15,6 +15,7 @@ import {
   suggestNextApptDateKey,
   todayInAppTz,
 } from '@/lib/appointments/datetime';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { APPOINTMENT_TIPOS } from './types';
 import type { AppointmentTipo, NextAppointment } from './types';
 
@@ -139,8 +140,9 @@ export function AppointmentQuickModal({
     : (seed?.headline ?? (isNext ? 'Próximo compromisso' : 'Agendar Compromisso'));
 
   return (
+    <OverlayPortal open>
     <div className="overlay open" onClick={onClose}>
-      <div className="modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <div>
             <div className="modal-title">{modalTitle}</div>
@@ -239,5 +241,6 @@ export function AppointmentQuickModal({
         </form>
       </div>
     </div>
+    </OverlayPortal>
   );
 }
