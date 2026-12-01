@@ -153,7 +153,7 @@ export function OpportunityCard({
             + Agendar
           </button>
         )}
-        {touchMode && onMove ? (
+        {onMove ? (
           <button type="button" className="card-move-btn" onClick={handleMove}>
             Mover
           </button>

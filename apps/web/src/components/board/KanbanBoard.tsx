@@ -16,7 +16,6 @@ import { isLostStage } from '@/lib/ceo/stage-utils';
 import { KanbanColumn } from './KanbanColumn';
 import { LostReasonModal } from './LostReasonModal';
 import { MobileMoveStageSheet } from './MobileMoveStageSheet';
-import { MobileStageRail } from './MobileStageRail';
 import { OpportunityModal } from './OpportunityModal';
 import {
   AppointmentQuickModal,
@@ -381,7 +380,7 @@ export function KanbanBoard({
   const showMemberEmptyHint = !isAdmin && opportunities.length === 0;
 
   return (
-    <div className={`board-main${isMobile ? ' board-main--touch' : ''}`}>
+    <div className="board-main board-main--touch">
       {showMemberEmptyHint && (
         <div
           className="board-member-hint"
@@ -390,17 +389,9 @@ export function KanbanBoard({
           Só aparecem negócios sob sua responsabilidade — use <strong>+ Novo deal</strong> para cadastrar o primeiro.
         </div>
       )}
-      {isMobile ? (
-        <MobileStageRail
-          stages={stages}
-          activeStageId={mobileStageId}
-          byStage={byStage}
-          onSelect={selectMobileStage}
-        />
-      ) : null}
       <div
         ref={boardRef}
-        className={`board${isMobile ? ' board--touch' : ''}`}
+        className="board board--touch"
       >
         {stages.map((stage) => (
           <div key={stage.id} className="board-stage-slide" data-stage-id={stage.id}>
@@ -418,22 +409,20 @@ export function KanbanBoard({
               onCardClick={openEdit}
               onCardDelete={handleCardDelete}
               onCardSchedule={(opp, existing) => openSchedule(opp, existing)}
-              onCardMove={isMobile ? requestMobileMove : undefined}
+              onCardMove={requestMobileMove}
             />
           </div>
         ))}
       </div>
 
-      {isMobile ? (
-        <button
-          type="button"
-          className="funnel-fab"
-          aria-label="Novo deal"
-          onClick={() => openCreate(mobileStageId || stages[0]?.id || '')}
-        >
-          +
-        </button>
-      ) : null}
+      <button
+        type="button"
+        className="funnel-fab"
+        aria-label="Novo deal"
+        onClick={() => openCreate(mobileStageId || stages[0]?.id || '')}
+      >
+        +
+      </button>
 
       {schedOpp && (
         <AppointmentQuickModal
