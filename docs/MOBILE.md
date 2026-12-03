@@ -27,6 +27,8 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | 7 Hardening | Feito | Inputs 16px iOS, billing no shell, safe-area |
 | Nav perf | Feito | Cache de abas monta só a tela ativa; lock de scroll com contador |
 | Funil→aba | Feito | Sai da etapa atual sem flash em Leads; voltar ao Funil recomeça em Leads |
+| Tab bar estável | Feito | Tab bar `position:fixed` + altura via visualViewport; sem gap branco intermitente |
+| CNPJ actions | Feito | Botões do card empilham/encaixam na largura mobile |
 
 ## Smoke rápido (mobile)
 

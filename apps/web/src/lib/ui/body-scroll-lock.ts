@@ -4,9 +4,9 @@ let prevHtmlOverflow = '';
 let prevBodyOverflow = '';
 let prevBodyTouchAction = '';
 let prevHtmlOverscroll = '';
-let pageHideBound = false;
+let safetyBound = false;
 
-function onPageHide() {
+function forceUnlockStyles() {
   lockCount = 0;
   document.documentElement.style.overflow = '';
   document.body.style.overflow = '';
@@ -14,14 +14,34 @@ function onPageHide() {
   document.documentElement.style.overscrollBehavior = '';
 }
 
+function onPageHide() {
+  forceUnlockStyles();
+}
+
+/** Se a aba volta ao foco com lock “fantasma”, libera o documento. */
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible') return;
+  if (lockCount > 0) return;
+  const body = document.body;
+  const html = document.documentElement;
+  if (
+    body.style.touchAction === 'none' ||
+    body.style.overflow === 'hidden' ||
+    html.style.overflow === 'hidden'
+  ) {
+    forceUnlockStyles();
+  }
+}
+
 /** Trava scroll/pan do documento (ex.: modal mobile aberto). */
 export function lockBodyScroll(): () => void {
   const html = document.documentElement;
   const body = document.body;
 
-  if (!pageHideBound) {
-    pageHideBound = true;
+  if (!safetyBound) {
+    safetyBound = true;
     window.addEventListener('pagehide', onPageHide);
+    document.addEventListener('visibilitychange', onVisibilityChange);
   }
 
   if (lockCount === 0) {

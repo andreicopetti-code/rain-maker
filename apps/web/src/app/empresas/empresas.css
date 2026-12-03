@@ -768,14 +768,27 @@
     grid-template-columns: 1fr;
   }
 
+  /* Ações ao lado do título estouravam a largura (width:100% numa row). */
+  .cnpj-card-header {
+    flex-wrap: wrap;
+  }
+
   .cnpj-card-actions {
     width: 100%;
+    flex-direction: row;
+    align-items: stretch;
     justify-content: stretch;
+    gap: 8px;
   }
 
   .cnpj-action-btn {
     min-height: 44px;
-    flex: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .cnpj-btn-detail {

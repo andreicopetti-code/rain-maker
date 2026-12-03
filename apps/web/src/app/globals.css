@@ -653,7 +653,11 @@ body {
   flex-direction: column;
   height: 100vh;
   height: 100dvh;
+  height: var(--app-shell-height, 100dvh);
+  max-height: var(--app-shell-height, 100dvh);
   overflow: hidden;
+  /* visualViewport.offsetTop no Chrome Android quando a URL bar anima */
+  margin-top: var(--app-shell-top, 0px);
 }
 
 .app-shell-content {
@@ -756,16 +760,30 @@ body {
     line-height: 1;
   }
 
-  .mobile-tab-bar {
+  /*
+   * Tab bar fixa no viewport visível — no Android/PWA o flex+100dvh às vezes
+   * empurra a barra para fora da tela (gap branco; só volta ao reabrir o app).
+   */
+  .app-shell {
+    padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-tab-bar,
+  html[data-shell="mobile"] .mobile-tab-bar {
     display: flex;
     align-items: stretch;
     justify-content: space-around;
     gap: 2px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
     flex-shrink: 0;
     background: var(--surface);
     border-top: 1px solid var(--border);
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom, 0px));
-    z-index: 90;
+    z-index: 120;
+    box-shadow: 0 -1px 0 var(--border);
   }
 
   .mobile-tab,
@@ -1104,7 +1122,8 @@ body {
   .board.board--touch .col-cards,
   html[data-shell="mobile"] .board .col-cards,
   .column--touch .col-cards {
-    padding: 10px 12px 88px;
+    /* Espaço extra p/ FAB (56) + folga — evita cobrir “Mover” do último card */
+    padding: 10px 12px 132px;
     gap: 10px;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
