@@ -23,7 +23,8 @@ concurrency:
 jobs:
   smoke:
     name: Playwright 390×844
-    runs-on: ubuntu-latest
+    # Playwright 1.57 ainda não declara ubuntu 26 (ubuntu-latest). Pin LTS.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     defaults:
       run:
