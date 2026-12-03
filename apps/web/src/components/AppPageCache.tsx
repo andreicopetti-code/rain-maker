@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
+import { MobileRouteSkeleton } from '@/components/mobile/MobileRouteSkeleton';
 import { navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
 
 type PageCacheContextValue = {
@@ -148,13 +149,19 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
   }
 
   const { optimisticKey, getCached } = ctx;
-  const cachedOptimistic =
-    optimisticKey && optimisticKey !== pageKey ? getCached(optimisticKey) : undefined;
+  const navigatingAway =
+    Boolean(optimisticKey) && optimisticKey !== pageKey;
+  const cachedOptimistic = navigatingAway && optimisticKey
+    ? getCached(optimisticKey)
+    : undefined;
 
-  // Cache hit: troca imediata. Cache miss: mantém a tela atual (mesmo key)
-  // até a rota real chegar — não remonta o funil em Leads no meio do caminho.
-  const node = cachedOptimistic ?? children;
-  const paneKey = cachedOptimistic && optimisticKey ? optimisticKey : pageKey;
+  // Cache hit: troca imediata.
+  // Cache miss (1ª visita): skeleton da destino — feedback sem flash de Leads.
+  const node = cachedOptimistic
+    ?? (navigatingAway && optimisticKey
+      ? <MobileRouteSkeleton route={optimisticKey} />
+      : children);
+  const paneKey = navigatingAway && optimisticKey ? optimisticKey : pageKey;
 
   return (
     <div className="app-page-cache-stack">
