@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F1F5F9" />
+    <title>Offline · RainMaker</title>
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <style>
+      :root {
+        --bg: #f1f5f9;
+        --surface: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --blue: #2563eb;
+        --border: #e2e8f0;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+      }
+      body {
+        min-height: 100dvh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        padding-bottom: max(24px, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(120% 80% at 50% -10%, rgba(37, 99, 235, 0.12), transparent 55%),
+          var(--bg);
+      }
+      .card {
+        width: min(100%, 380px);
+        text-align: center;
+      }
+      .logo {
+        width: 56px;
+        height: 56px;
+        object-fit: contain;
+        margin: 0 auto 20px;
+        display: block;
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 1.375rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 24px;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+      button {
+        appearance: none;
+        border: 0;
+        border-radius: 10px;
+        background: var(--blue);
+        color: #fff;
+        font: inherit;
+        font-weight: 600;
+        font-size: 0.9375rem;
+        padding: 12px 20px;
+        min-height: 44px;
+        min-width: 160px;
+        cursor: pointer;
+      }
+      button:active {
+        filter: brightness(0.95);
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <img class="logo" src="/logo.png" width="56" height="56" alt="RainMaker" />
+      <h1>Você está offline</h1>
+      <p>Sem conexão com a internet. Verifique a rede e tente novamente.</p>
+      <button type="button" id="retry">Tentar novamente</button>
+    </main>
+    <script>
+      document.getElementById('retry').addEventListener('click', function () {
+        window.location.reload();
+      });
+      window.addEventListener('online', function () {
+        window.location.reload();
+      });
+    </script>
+  </body>
+</html>

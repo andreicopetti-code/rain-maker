@@ -7,6 +7,7 @@ import { AppPageCachePanes, AppPageCacheProvider } from '@/components/AppPageCac
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
+import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { FunnelChromeProvider } from '@/lib/funnel/funnel-chrome-context';
 import { InstallAppProvider } from '@/lib/pwa/use-install-app';
@@ -25,27 +26,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   useMobileShellHeight();
 
-  if (isPublicRoute(pathname)) {
-    return <ThemeProvider>{children}</ThemeProvider>;
-  }
-
   return (
     <ThemeProvider>
-      <InstallAppProvider>
-        <FunnelChromeProvider>
-          <AppPageCacheProvider>
-            <div className="app-shell">
-              <AppHeader />
-              {!pathname.startsWith('/billing') && <SubscriptionBanner />}
-              <div className="app-shell-content">
-                <AppPageCachePanes>{children}</AppPageCachePanes>
+      <ServiceWorkerRegister />
+      {isPublicRoute(pathname) ? (
+        children
+      ) : (
+        <InstallAppProvider>
+          <FunnelChromeProvider>
+            <AppPageCacheProvider>
+              <div className="app-shell">
+                <AppHeader />
+                {!pathname.startsWith('/billing') && <SubscriptionBanner />}
+                <div className="app-shell-content">
+                  <AppPageCachePanes>{children}</AppPageCachePanes>
+                </div>
+                <InstallAppBanner />
+                <MobileTabBar />
               </div>
-              <InstallAppBanner />
-              <MobileTabBar />
-            </div>
-          </AppPageCacheProvider>
-        </FunnelChromeProvider>
-      </InstallAppProvider>
+            </AppPageCacheProvider>
+          </FunnelChromeProvider>
+        </InstallAppProvider>
+      )}
     </ThemeProvider>
   );
 }
