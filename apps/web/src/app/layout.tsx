@@ -1,7 +1,10 @@
 import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
+import { headers } from 'next/headers';
 import { AppShell } from '@/components/AppShell';
 import { APP_NAME, APP_PRODUCTION_URL, APP_TAGLINE } from '@/lib/brand';
+import { detectMobileShellFromHeaders } from '@/lib/nav/detect-mobile-shell';
+import { MobileShellProvider } from '@/lib/nav/use-is-mobile-shell';
 import appleSplashes from '@/lib/pwa-apple-splashes.json';
 import './globals.css';
 
@@ -48,11 +51,19 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const headerList = await headers();
+  const initialIsMobile = detectMobileShellFromHeaders(headerList);
+
   return (
-    <html lang="pt-BR" className={dmSans.variable} suppressHydrationWarning>
+    <html
+      lang="pt-BR"
+      className={dmSans.variable}
+      data-shell={initialIsMobile ? 'mobile' : 'desktop'}
+      suppressHydrationWarning
+    >
       <head>
         {/* Splash nativo iOS (Add to Home Screen) — evita esticar o ícone 180px */}
         {appleSplashes.map((splash) => (
@@ -70,7 +81,9 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <AppShell>{children}</AppShell>
+        <MobileShellProvider initialIsMobile={initialIsMobile}>
+          <AppShell>{children}</AppShell>
+        </MobileShellProvider>
       </body>
     </html>
   );

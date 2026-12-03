@@ -21,6 +21,19 @@ const nextConfig: NextConfig = {
       },
     ];
   },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'Accept-CH',
+            value: 'Sec-CH-UA-Mobile, Sec-CH-Viewport-Width',
+          },
+        ],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

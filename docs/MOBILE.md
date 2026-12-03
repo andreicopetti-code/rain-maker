@@ -29,6 +29,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | Funil→aba | Feito | Sai da etapa atual sem flash em Leads; voltar ao Funil recomeça em Leads |
 | Tab bar estável | Feito | Tab bar `position:fixed` + altura via visualViewport; sem gap branco intermitente |
 | CNPJ actions | Feito | Botões do card empilham/encaixam na largura mobile |
+| Shell hydrate | Feito | `useIsMobileShell` SSR via UA/CH — sem flip desktop→touch no Funil/Agenda |
 
 ## Smoke rápido (mobile)
 
