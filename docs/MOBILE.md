@@ -33,6 +33,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | Teclado | Feito | Tab bar some com teclado; scroll-into-view do campo; `interactive-widget=resizes-content` |
 | Skeletons aba | Feito | 1ª visita / cache miss mostra skeleton (Funil, CEO, E-mails + loading.tsx) |
 | Instalar app | Feito | Banner BIP Android + guia iOS A2HS; atalho em Mais |
+| SW mínimo | Feito | Assets/`offline.html`; navegações só rede (sem HTML auth em cache) |
 
 ## Smoke rápido (mobile)
 
@@ -43,6 +44,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 5. Billing pelo Mais mantém tab bar  
 6. Desktop 1280×800 inalterado  
 7. (Opcional) Add to Home Screen via manifest  
+8. Offline: airplane mode → mensagem “Você está offline” (não tela branca) 
 
 ## Ritual de PR
 
