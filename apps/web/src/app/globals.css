@@ -786,6 +786,46 @@ body {
     box-shadow: 0 -1px 0 var(--border);
   }
 
+  /* Teclado aberto: tab bar fora do caminho; shell sem padding da barra */
+  html[data-keyboard="open"] .app-shell {
+    padding-bottom: 0;
+  }
+
+  html[data-keyboard="open"] .mobile-tab-bar,
+  html[data-keyboard="open"][data-shell="mobile"] .mobile-tab-bar {
+    display: none;
+  }
+
+  html[data-keyboard="open"] .funnel-fab {
+    display: none;
+  }
+
+  /* Campos focados não ficam sob tab bar / teclado */
+  .form-input,
+  .form-textarea,
+  .form-select,
+  .header-search-box,
+  .cnpj-input,
+  .ceo-input,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+  textarea,
+  select {
+    scroll-margin-top: calc(12px + env(safe-area-inset-top, 0px));
+    scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html[data-keyboard="open"] .form-input,
+  html[data-keyboard="open"] .form-textarea,
+  html[data-keyboard="open"] .form-select,
+  html[data-keyboard="open"] .header-search-box,
+  html[data-keyboard="open"] .cnpj-input,
+  html[data-keyboard="open"] .ceo-input,
+  html[data-keyboard="open"] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),
+  html[data-keyboard="open"] textarea,
+  html[data-keyboard="open"] select {
+    scroll-margin-bottom: 24px;
+  }
+
   .mobile-tab,
   a.mobile-tab {
     flex: 1;
@@ -886,6 +926,7 @@ body {
     right: 0;
     bottom: 0;
     max-height: min(78vh, 560px);
+    max-height: min(78dvh, 560px);
     background: var(--surface);
     border-radius: 16px 16px 0 0;
     border-top: 1px solid var(--border);
@@ -894,6 +935,11 @@ body {
     flex-direction: column;
     gap: 8px;
     animation: mobile-more-up 0.22s ease-out;
+  }
+
+  html[data-keyboard="open"] .mobile-more-sheet {
+    max-height: var(--app-shell-height, 100dvh);
+    padding-bottom: 16px;
   }
 
   @keyframes mobile-more-up {
@@ -1309,6 +1355,11 @@ body {
     overscroll-behavior: contain;
     touch-action: pan-y;
     box-sizing: border-box;
+  }
+
+  html[data-keyboard="open"] .modal,
+  html[data-keyboard="open"] .lost-reason-modal {
+    max-height: var(--app-shell-height, 100dvh);
   }
 
   .overlay.open .modal {

@@ -935,6 +935,10 @@
     z-index: 5;
   }
 
+  html[data-keyboard="open"] .ceo-input-area {
+    padding-bottom: 10px;
+  }
+
   .ceo-input {
     min-height: 44px;
     font-size: 16px; /* evita zoom iOS */
