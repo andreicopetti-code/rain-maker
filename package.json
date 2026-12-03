@@ -12,6 +12,8 @@
     "db:status": "npx supabase migration list",
     "billing:setup": "node scripts/setup-stripe-billing.mjs",
     "smoke:subscription": "node scripts/smoke-subscription.mjs",
+    "test:mobile-smoke": "npm run test:mobile-smoke -w @ceo-brain/web",
+    "test:mobile-smoke:ui": "npm run test:mobile-smoke:ui -w @ceo-brain/web",
     "test:member-limits": "node scripts/test-member-limits.mjs",
     "empresaqui:sync": "node scripts/empresaqui-sync/sync.mjs",
     "empresaqui:ingest": "node scripts/empresaqui-sync/ingest/upsert-from-dir.mjs",

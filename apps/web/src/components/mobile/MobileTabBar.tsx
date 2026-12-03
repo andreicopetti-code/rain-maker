@@ -41,7 +41,7 @@ export function MobileTabBar() {
 
   return (
     <>
-      <nav className="mobile-tab-bar" aria-label="Navegação mobile">
+      <nav className="mobile-tab-bar" aria-label="Navegação mobile" data-testid="mobile-tab-bar">
         {MOBILE_PRIMARY_TABS.map((tab) => {
           const active = nav === tab.href || nav.startsWith(`${tab.href}/`);
           return (

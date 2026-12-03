@@ -34,6 +34,24 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | Skeletons aba | Feito | 1ª visita / cache miss mostra skeleton (Funil, CEO, E-mails + loading.tsx) |
 | Instalar app | Feito | Banner BIP Android + guia iOS A2HS; atalho em Mais |
 | SW mínimo | Feito | Assets/`offline.html`; navegações só rede (sem HTML auth em cache) |
+| Smoke e2e | Feito | Playwright 390×844 (tabs, swipe, modal, CNPJ, tab bar) + GH Actions |
+
+## Smoke automatizado (Playwright)
+
+```bash
+# 1x: browsers
+npx playwright install chromium
+
+# Público (login) sempre; autenticado exige credenciais de teste
+E2E_EMAIL='user@example.com' \
+E2E_PASSWORD='…' \
+E2E_BASE_URL='https://www.rainmaker.ia.br' \
+npm run test:mobile-smoke
+```
+
+Opcional: `E2E_CNPJ` (só dígitos) para a asserção de ações do card. Sem `E2E_EMAIL`/`E2E_PASSWORD`, só o caso público roda.
+
+CI: `.github/workflows/mobile-smoke.yml` (secrets `E2E_EMAIL`, `E2E_PASSWORD`, opcionais `E2E_BASE_URL` / `E2E_CNPJ`).
 
 ## Smoke rápido (mobile)
 
@@ -44,7 +62,8 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 5. Billing pelo Mais mantém tab bar  
 6. Desktop 1280×800 inalterado  
 7. (Opcional) Add to Home Screen via manifest  
-8. Offline: airplane mode → mensagem “Você está offline” (não tela branca) 
+8. Offline: airplane mode → mensagem “Você está offline” (não tela branca)  
+9. Smoke e2e: `npm run test:mobile-smoke` (ver seção Playwright acima) 
 
 ## Ritual de PR
 

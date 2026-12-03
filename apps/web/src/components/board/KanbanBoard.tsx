@@ -460,7 +460,12 @@ export function KanbanBoard({
         className="board board--touch"
       >
         {stages.map((stage) => (
-          <div key={stage.id} className="board-stage-slide" data-stage-id={stage.id}>
+          <div
+            key={stage.id}
+            className="board-stage-slide"
+            data-stage-id={stage.id}
+            data-testid={`funnel-stage-${stage.id}`}
+          >
             <KanbanColumn
               stage={stage}
               stageConfig={funnel.stageConfig}
@@ -485,6 +490,7 @@ export function KanbanBoard({
         type="button"
         className="funnel-fab"
         aria-label="Novo deal"
+        data-testid="funnel-fab"
         onClick={() => openCreate(mobileStageId || stages[0]?.id || '')}
       >
         +
