@@ -30,6 +30,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | Tab bar estável | Feito | Tab bar `position:fixed` + altura via visualViewport; sem gap branco intermitente |
 | CNPJ actions | Feito | Botões do card empilham/encaixam na largura mobile |
 | Shell hydrate | Feito | `useIsMobileShell` SSR via UA/CH — sem flip desktop→touch no Funil/Agenda |
+| Teclado | Feito | Tab bar some com teclado; scroll-into-view do campo; `interactive-widget=resizes-content` |
 
 ## Smoke rápido (mobile)
 
