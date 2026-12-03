@@ -8,6 +8,7 @@ import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { FunnelChromeProvider } from '@/lib/funnel/funnel-chrome-context';
+import { useMobileShellHeight } from '@/lib/ui/use-mobile-shell-height';
 
 const PUBLIC_PREFIXES = ['/', '/login', '/register', '/auth', '/precos', '/convite'];
 
@@ -20,6 +21,7 @@ function isPublicRoute(pathname: string): boolean {
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  useMobileShellHeight();
 
   if (isPublicRoute(pathname)) {
     return <ThemeProvider>{children}</ThemeProvider>;
