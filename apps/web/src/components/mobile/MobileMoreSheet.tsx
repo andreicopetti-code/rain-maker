@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import { usePageCache } from '@/components/AppPageCache';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
+import { InstallAppMoreButton } from '@/components/mobile/InstallAppPrompt';
 import { IconMoon, IconSun, moreItemIcon } from '@/components/mobile/nav-icons';
 import { useTheme } from '@/components/ThemeProvider';
 import { MOBILE_MORE_ITEMS } from '@/lib/nav/mobile-nav';
@@ -103,6 +104,7 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
         </nav>
 
         <div className="mobile-more-footer">
+          <InstallAppMoreButton onCloseMais={onClose} />
           <button
             type="button"
             className="mobile-more-theme"

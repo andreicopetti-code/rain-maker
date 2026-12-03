@@ -5,9 +5,11 @@ import { usePathname } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
 import { AppPageCachePanes, AppPageCacheProvider } from '@/components/AppPageCache';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
+import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { FunnelChromeProvider } from '@/lib/funnel/funnel-chrome-context';
+import { InstallAppProvider } from '@/lib/pwa/use-install-app';
 import { useMobileShellHeight } from '@/lib/ui/use-mobile-shell-height';
 
 const PUBLIC_PREFIXES = ['/', '/login', '/register', '/auth', '/precos', '/convite'];
@@ -29,18 +31,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeProvider>
-      <FunnelChromeProvider>
-        <AppPageCacheProvider>
-          <div className="app-shell">
-            <AppHeader />
-            {!pathname.startsWith('/billing') && <SubscriptionBanner />}
-            <div className="app-shell-content">
-              <AppPageCachePanes>{children}</AppPageCachePanes>
+      <InstallAppProvider>
+        <FunnelChromeProvider>
+          <AppPageCacheProvider>
+            <div className="app-shell">
+              <AppHeader />
+              {!pathname.startsWith('/billing') && <SubscriptionBanner />}
+              <div className="app-shell-content">
+                <AppPageCachePanes>{children}</AppPageCachePanes>
+              </div>
+              <InstallAppBanner />
+              <MobileTabBar />
             </div>
-            <MobileTabBar />
-          </div>
-        </AppPageCacheProvider>
-      </FunnelChromeProvider>
+          </AppPageCacheProvider>
+        </FunnelChromeProvider>
+      </InstallAppProvider>
     </ThemeProvider>
   );
 }

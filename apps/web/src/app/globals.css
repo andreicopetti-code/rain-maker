@@ -673,6 +673,10 @@ body {
   display: none;
 }
 
+.install-app-banner {
+  display: none;
+}
+
 .mobile-more-root {
   display: none;
 }
@@ -794,6 +798,110 @@ body {
   html[data-keyboard="open"] .mobile-tab-bar,
   html[data-keyboard="open"][data-shell="mobile"] .mobile-tab-bar {
     display: none;
+  }
+
+  /* Banner “Instalar app” (acima da tab bar) */
+  .install-app-banner {
+    display: flex;
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    z-index: 115;
+    gap: 10px;
+    align-items: center;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-md);
+  }
+
+  html[data-keyboard="open"] .install-app-banner {
+    display: none;
+  }
+
+  .install-app-banner-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .install-app-banner-text strong {
+    font-size: 13px;
+    color: var(--text);
+    letter-spacing: -.01em;
+  }
+
+  .install-app-banner-text span {
+    font-size: 11px;
+    color: var(--text2);
+  }
+
+  .install-app-banner-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .install-app-banner-dismiss {
+    border: none;
+    background: transparent;
+    color: var(--text3);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 8px 6px;
+    cursor: pointer;
+  }
+
+  .install-app-banner-cta {
+    border: none;
+    border-radius: 10px;
+    background: var(--blue);
+    color: #fff;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 10px 12px;
+    min-height: 40px;
+    cursor: pointer;
+  }
+
+  .install-ios-steps {
+    margin: 0;
+    padding: 4px 8px 8px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+    color: var(--text);
+    line-height: 1.4;
+  }
+
+  .install-ios-share-hint {
+    display: inline-flex;
+    vertical-align: middle;
+    margin: 0 4px;
+    color: var(--blue);
+  }
+
+  .install-ios-note {
+    margin: 0 4px 8px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 1.4;
+  }
+
+  .install-more-btn .install-more-icon {
+    display: inline-flex;
+    width: 18px;
+    justify-content: center;
+    font-weight: 700;
+    color: var(--blue);
   }
 
   html[data-keyboard="open"] .funnel-fab {
