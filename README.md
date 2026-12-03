@@ -45,6 +45,7 @@ Staging: **[docs/STAGING.md](./docs/STAGING.md)** (projeto Supabase `zwevbdomvop
 | `npm run db:push` | Aplica migrations no projeto linkado |
 | `npm run db:status` | Lista migrations aplicadas |
 | `npm run empresas:prepare` | Prepara CSVs de empresas por estado |
+| `npm run test:mobile-smoke` | Playwright smoke mobile 390×844 (ver `docs/MOBILE.md`) |
 
 ## Documentação
 

@@ -15,6 +15,12 @@ apps/web/out/
 supabase/.branches/
 supabase/.temp/
 
+# playwright
+apps/web/test-results/
+apps/web/playwright-report/
+apps/web/blob-report/
+apps/web/playwright/.cache/
+
 # misc
 .DS_Store
 *.log

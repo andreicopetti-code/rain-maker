@@ -422,7 +422,13 @@ export function OpportunityModal({
   return (
     <OverlayPortal open={open}>
     <div className="overlay open" onClick={onClose}>
-      <div className="modal modal--deal" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="modal modal--deal"
+        role="dialog"
+        aria-modal="true"
+        data-testid="deal-modal"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="modal-header">
           <span className="modal-title">{opportunity ? 'Editar Deal' : 'Novo Deal'}</span>
