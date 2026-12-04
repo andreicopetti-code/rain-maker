@@ -83,13 +83,19 @@ test.describe('mobile smoke autenticado', () => {
       expect(transition === 'none' || transition === '').toBeTruthy();
     }
 
-    // 2ª visita: keep-alive mantém pane inativo montado (não só o ativo).
+    // 2ª visita: keep-alive + pushState (sem soft nav) — panes montados, troca visual.
     await bar.getByRole('link', { name: 'Contatos' }).click();
     await page.waitForURL(/\/contatos/, { timeout: 30_000 });
     await bar.getByRole('link', { name: 'Funil de vendas' }).click();
     await page.waitForURL(/\/funil/, { timeout: 30_000 });
     const paneCount = await page.locator('.app-page-cache-pane').count();
     expect(paneCount).toBeGreaterThanOrEqual(2);
+
+    // Volta a Contatos: deve permanecer ≥2 panes (freeze, sem remount único).
+    await bar.getByRole('link', { name: 'Contatos' }).click();
+    await page.waitForURL(/\/contatos/, { timeout: 10_000 });
+    expect(await page.locator('.app-page-cache-pane').count()).toBeGreaterThanOrEqual(2);
+    await expect(page.locator('.app-page-cache-pane.is-active')).toBeVisible();
   });
 
   test('funil: swipe de estágio + modal Novo deal', async ({ page }) => {
