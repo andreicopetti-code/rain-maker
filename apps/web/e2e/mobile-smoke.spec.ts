@@ -172,4 +172,44 @@ test.describe('mobile smoke autenticado', () => {
     expect(box.x).toBeGreaterThanOrEqual(-1);
     await expectTabBarVisible(page);
   });
+
+  test('Mais sheet permanece aberta + billing rola + etapas cabem', async ({ page }) => {
+    await expectTabBarVisible(page);
+
+    // Sheet Mais não pode fechar sozinha após fetch de unread / re-render.
+    await page.getByRole('button', { name: 'Mais' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Mais' });
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(600);
+    await expect(sheet).toBeVisible();
+
+    await sheet.getByRole('link', { name: 'Planos e cobrança' }).click();
+    await page.waitForURL(/\/billing/, { timeout: 30_000 });
+    await expect(sheet).toBeHidden();
+
+    const billing = page.locator('.billing-page').first();
+    await expect(billing).toBeVisible();
+    const canScroll = await billing.evaluate((el) => el.scrollHeight > el.clientHeight + 8);
+    if (canScroll) {
+      const before = await billing.evaluate((el) => el.scrollTop);
+      await billing.evaluate((el) => {
+        el.scrollTop = Math.min(el.scrollHeight, el.clientHeight + 120);
+      });
+      const after = await billing.evaluate((el) => el.scrollTop);
+      expect(after).toBeGreaterThan(before);
+    }
+
+    await page.getByRole('button', { name: 'Mais' }).click();
+    await expect(page.getByRole('dialog', { name: 'Mais' })).toBeVisible();
+    await page.getByRole('dialog', { name: 'Mais' }).getByRole('link', { name: 'Configurações' }).click();
+    await page.waitForURL(/\/configuracoes/, { timeout: 30_000 });
+
+    const addBtn = page.getByRole('button', { name: /\+ Adicionar etapa/ });
+    await expect(addBtn).toBeVisible();
+    const addBox = await addBtn.boundingBox();
+    expect(addBox).toBeTruthy();
+    if (!addBox) return;
+    expect(addBox.x + addBox.width).toBeLessThanOrEqual(390 + 1);
+    expect(addBox.x).toBeGreaterThanOrEqual(-1);
+  });
 });
