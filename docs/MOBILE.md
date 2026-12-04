@@ -31,7 +31,7 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | CNPJ actions | Feito | Botões do card empilham/encaixam na largura mobile |
 | Shell hydrate | Feito | `useIsMobileShell` SSR via UA/CH — sem flip desktop→touch no Funil/Agenda |
 | Teclado | Feito | Tab bar some com teclado; scroll-into-view do campo; `interactive-widget=resizes-content` |
-| Troca de aba | Feito | Freeze keep-alive: cache hit = pushState sem soft nav/RSC; miss mantém tela até montar 1× |
+| Troca de aba | Feito | Freeze keep-alive + pushState no hit; panes inativos pausam listeners; LRU cap 3 |
 | Instalar app | Feito | Banner BIP Android + guia iOS A2HS; atalho em Mais |
 | SW mínimo | Feito | Assets/`offline.html`; navegações só rede (sem HTML auth em cache) |
 | Smoke e2e | Feito | Playwright 390×844 (tabs, swipe, modal, CNPJ, tab bar) + GH Actions |

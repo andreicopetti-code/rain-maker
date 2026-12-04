@@ -22,6 +22,7 @@ import {
   type AppointmentQuickSeed,
 } from './AppointmentQuickModal';
 import { suggestNextApptDateKey } from '@/lib/appointments/datetime';
+import { useIsPaneActive } from '@/lib/nav/pane-activity';
 import { useIsMobileShell } from '@/lib/nav/use-is-mobile-shell';
 import type { FunnelData, NextAppointment, OrgMember, OpportunityItem } from './types';
 
@@ -62,6 +63,7 @@ export function KanbanBoard({
   const openedDealRef = useRef<string | null>(null);
   const { search, register, unregister } = useFunnelChrome();
   const isMobile = useIsMobileShell();
+  const paneActive = useIsPaneActive();
   const stages = useMemo(() => buildVisibleStages(funnel.stageConfig), [funnel.stageConfig]);
   const allStages = useMemo(() => visibleStages(funnel.stageConfig), [funnel.stageConfig]);
 
@@ -155,7 +157,8 @@ export function KanbanBoard({
   }
 
   useEffect(() => {
-    if (!isMobile) return;
+    // Pane inativo no keep-alive: sem listeners globais (evita degradar com o uso).
+    if (!isMobile || !paneActive) return;
     const board = boardRef.current;
     if (!board) return;
     let raf = 0;
@@ -192,14 +195,14 @@ export function KanbanBoard({
       ro?.disconnect();
       if (raf) window.cancelAnimationFrame(raf);
     };
-  }, [isMobile]);
+  }, [isMobile, paneActive]);
 
-  // Ao entrar no modo mobile / mudar lista de estágios, alinhar coluna ativa.
+  // Ao entrar no modo mobile / mudar lista de estágios / voltar à aba, alinhar coluna.
   useEffect(() => {
-    if (!isMobile || !mobileStageId) return;
+    if (!isMobile || !paneActive || !mobileStageId) return;
     scrollBoardToStage(mobileStageId, 'auto');
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só realinha quando shell/estágios mudam
-  }, [isMobile, stages]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- realinha no shell/estágios/ativação
+  }, [isMobile, paneActive, stages]);
 
   function dealDisplayName(opp: OpportunityItem) {
     return opp.contact?.company || opp.contact?.name || opp.title;

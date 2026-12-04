@@ -1628,6 +1628,8 @@ body {
 .app-page-cache-pane.is-inactive,
 .app-page-cache-pane[hidden] {
   display: none !important;
+  content-visibility: hidden;
+  pointer-events: none;
 }
 
 .board-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
