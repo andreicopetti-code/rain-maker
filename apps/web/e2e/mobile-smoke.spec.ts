@@ -69,9 +69,19 @@ test.describe('mobile smoke autenticado', () => {
 
     const bar = page.locator(TAB_BAR).first();
     for (const tab of tabs) {
+      // Corte direto: sem skeleton intermediário na troca de aba.
+      const skeletonFlash = page.locator('.mobile-route-skel-root');
       await bar.getByRole('link', { name: tab.name }).click();
+      await expect(skeletonFlash).toHaveCount(0);
       await page.waitForURL(tab.path, { timeout: 30_000 });
+      await expect(skeletonFlash).toHaveCount(0);
       await expectTabBarVisible(page);
+
+      const pane = page.locator('.app-page-cache-pane').first();
+      if (await pane.count()) {
+        const transition = await pane.evaluate((el) => getComputedStyle(el).transitionProperty);
+        expect(transition === 'none' || transition === '').toBeTruthy();
+      }
     }
   });
 

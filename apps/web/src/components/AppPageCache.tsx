@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import { MobileRouteSkeleton } from '@/components/mobile/MobileRouteSkeleton';
 import { navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
 
 type PageCacheContextValue = {
@@ -51,6 +50,8 @@ export function usePageCache() {
  * Provider no shell (header + content) para troca rápida das abas.
  * Guarda snapshots em memória, mas monta **apenas a tela ativa** —
  * evita funil/agenda/etc. rodando em background e travando o app.
+ *
+ * Troca de aba = corte direto (sem skeleton/fade/slide entre panes).
  */
 export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -75,7 +76,8 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
     if (!key) return;
     cacheRef.current.set(key, node);
     touchLru(key);
-    // Não bump a cada RSC — o pane ativo já recebe `children` direto.
+    // Destino chegou de verdade — encerra o otimista sem frame intermediário.
+    setOptimisticKey((current) => (current === key ? null : current));
   }, [touchLru]);
 
   const hasCached = useCallback((href: string) => {
@@ -91,16 +93,11 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
     if (key === pageKey) return false;
     const hit = cacheRef.current.has(key);
     if (hit) touchLru(key);
-    // Sempre marca a aba destino — evita o funil "voltar" p/ Leads no meio da troca.
+    // Sempre marca a aba destino — tab bar e chrome acompanham o toque.
     setOptimisticKey(key);
     bump((n) => n + 1);
     return hit;
   }, [pageKey, touchLru]);
-
-  // Navegação real chegou — tira o overlay otimista.
-  useLayoutEffect(() => {
-    setOptimisticKey(null);
-  }, [pageKey]);
 
   const displayKey = optimisticKey ?? pageKey;
   const instantFromCache =
@@ -134,14 +131,18 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Área de conteúdo: um único pane montado; cache só para troca instantânea. */
+/** Área de conteúdo: um único pane; corte direto entre abas (sem skeleton). */
 export function AppPageCachePanes({ children }: { children: ReactNode }) {
   const ctx = useContext(PageCacheContext);
   const pathname = usePathname();
   const pageKey = navKeyFromPath(pathname);
+  /** Última tela “real” montada — usada no cache miss até o destino chegar. */
+  const stableRef = useRef<{ key: MainNavHref; node: ReactNode } | null>(null);
 
   useLayoutEffect(() => {
-    ctx?.registerPage(pageKey, children);
+    if (!ctx || !pageKey) return;
+    ctx.registerPage(pageKey, children);
+    stableRef.current = { key: pageKey, node: children };
   }, [ctx, pageKey, children]);
 
   if (!ctx || (!pageKey && !ctx.optimisticKey)) {
@@ -149,19 +150,29 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
   }
 
   const { optimisticKey, getCached } = ctx;
-  const navigatingAway =
-    Boolean(optimisticKey) && optimisticKey !== pageKey;
-  const cachedOptimistic = navigatingAway && optimisticKey
-    ? getCached(optimisticKey)
-    : undefined;
 
-  // Cache hit: troca imediata.
-  // Cache miss (1ª visita): skeleton da destino — feedback sem flash de Leads.
-  const node = cachedOptimistic
-    ?? (navigatingAway && optimisticKey
-      ? <MobileRouteSkeleton route={optimisticKey} />
-      : children);
-  const paneKey = navigatingAway && optimisticKey ? optimisticKey : pageKey;
+  let node: ReactNode = children;
+  let paneKey: MainNavHref | string | null = pageKey ?? 'page';
+
+  if (optimisticKey) {
+    const cached = getCached(optimisticKey);
+    if (cached) {
+      // Cache hit: corte imediato para o snapshot.
+      node = cached;
+      paneKey = optimisticKey;
+    } else if (optimisticKey !== pageKey) {
+      // Cache miss: mantém a tela atual até a rota destino resolver.
+      const stable = stableRef.current;
+      if (stable) {
+        node = stable.node;
+        paneKey = stable.key;
+      } else {
+        node = children;
+        paneKey = pageKey ?? optimisticKey;
+      }
+    }
+    // optimisticKey === pageKey sem cache: children já é o destino (sem loading.tsx).
+  }
 
   return (
     <div className="app-page-cache-stack">
