@@ -69,7 +69,7 @@ test.describe('mobile smoke autenticado', () => {
 
     const bar = page.locator(TAB_BAR).first();
     for (const tab of tabs) {
-      // Corte direto: sem skeleton intermediário na troca de aba.
+      // Corte direto: sem skeleton; panes keep-alive sem transition.
       const skeletonFlash = page.locator('.mobile-route-skel-root');
       await bar.getByRole('link', { name: tab.name }).click();
       await expect(skeletonFlash).toHaveCount(0);
@@ -77,12 +77,19 @@ test.describe('mobile smoke autenticado', () => {
       await expect(skeletonFlash).toHaveCount(0);
       await expectTabBarVisible(page);
 
-      const pane = page.locator('.app-page-cache-pane').first();
-      if (await pane.count()) {
-        const transition = await pane.evaluate((el) => getComputedStyle(el).transitionProperty);
-        expect(transition === 'none' || transition === '').toBeTruthy();
-      }
+      const activePane = page.locator('.app-page-cache-pane.is-active').first();
+      await expect(activePane).toBeVisible();
+      const transition = await activePane.evaluate((el) => getComputedStyle(el).transitionProperty);
+      expect(transition === 'none' || transition === '').toBeTruthy();
     }
+
+    // 2ª visita: keep-alive mantém pane inativo montado (não só o ativo).
+    await bar.getByRole('link', { name: 'Contatos' }).click();
+    await page.waitForURL(/\/contatos/, { timeout: 30_000 });
+    await bar.getByRole('link', { name: 'Funil de vendas' }).click();
+    await page.waitForURL(/\/funil/, { timeout: 30_000 });
+    const paneCount = await page.locator('.app-page-cache-pane').count();
+    expect(paneCount).toBeGreaterThanOrEqual(2);
   });
 
   test('funil: swipe de estágio + modal Novo deal', async ({ page }) => {
