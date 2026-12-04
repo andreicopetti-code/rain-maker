@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -11,7 +12,7 @@ import {
   type ReactNode,
 } from 'react';
 import { usePathname } from 'next/navigation';
-import { navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
+import { MAIN_NAV_HREFS, navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
 
 type PageCacheContextValue = {
   /** Mostra imediatamente a versão em cache da rota (se existir). */
@@ -30,7 +31,7 @@ type PageCacheContextValue = {
 
 const PageCacheContext = createContext<PageCacheContextValue | null>(null);
 
-/** Quantas rotas manter no Map (LRU). Só 1 pane fica montado no DOM. */
+/** Quantas rotas manter montadas (LRU). Inativas ficam `display:none` + inert. */
 const CACHE_LIMIT = 4;
 
 export function usePageCache() {
@@ -47,11 +48,9 @@ export function usePageCache() {
 }
 
 /**
- * Provider no shell (header + content) para troca rápida das abas.
- * Guarda snapshots em memória, mas monta **apenas a tela ativa** —
- * evita funil/agenda/etc. rodando em background e travando o app.
- *
- * Troca de aba = corte direto (sem skeleton/fade/slide entre panes).
+ * Provider no shell para troca instantânea das abas.
+ * Snapshots em memória + panes visitados **permanecem montados** (keep-alive):
+ * 2ª visita = só troca de visibilidade, sem remount da árvore.
  */
 export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -76,7 +75,7 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
     if (!key) return;
     cacheRef.current.set(key, node);
     touchLru(key);
-    // Destino chegou de verdade — encerra o otimista sem frame intermediário.
+    // Destino chegou — encerra otimista (sem frame intermediário).
     setOptimisticKey((current) => (current === key ? null : current));
   }, [touchLru]);
 
@@ -93,7 +92,7 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
     if (key === pageKey) return false;
     const hit = cacheRef.current.has(key);
     if (hit) touchLru(key);
-    // Sempre marca a aba destino — tab bar e chrome acompanham o toque.
+    // Sempre marca destino — tab bar acompanha o toque na hora.
     setOptimisticKey(key);
     bump((n) => n + 1);
     return hit;
@@ -131,18 +130,38 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Área de conteúdo: um único pane; corte direto entre abas (sem skeleton). */
+/** Pane isolado: memo evita re-render de abas inativas quando o shell atualiza. */
+const CachePane = memo(function CachePane({
+  active,
+  children,
+}: {
+  active: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className={`app-page-cache-pane${active ? ' is-active' : ' is-inactive'}`}
+      hidden={!active}
+      aria-hidden={!active}
+      {...(!active ? { inert: true } : {})}
+    >
+      {children}
+    </div>
+  );
+});
+
+/**
+ * Keep-alive: panes visitados ficam montados; troca = visibilidade.
+ * Cache miss: mantém a tela atual visível até o destino existir no cache.
+ */
 export function AppPageCachePanes({ children }: { children: ReactNode }) {
   const ctx = useContext(PageCacheContext);
   const pathname = usePathname();
   const pageKey = navKeyFromPath(pathname);
-  /** Última tela “real” montada — usada no cache miss até o destino chegar. */
-  const stableRef = useRef<{ key: MainNavHref; node: ReactNode } | null>(null);
 
   useLayoutEffect(() => {
     if (!ctx || !pageKey) return;
     ctx.registerPage(pageKey, children);
-    stableRef.current = { key: pageKey, node: children };
   }, [ctx, pageKey, children]);
 
   if (!ctx || (!pageKey && !ctx.optimisticKey)) {
@@ -150,38 +169,34 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
   }
 
   const { optimisticKey, getCached } = ctx;
+  const displayKey = optimisticKey ?? pageKey;
 
-  let node: ReactNode = children;
-  let paneKey: MainNavHref | string | null = pageKey ?? 'page';
+  // Miss: destino ainda sem snapshot — não esconder a tela atual.
+  const optimisticReady =
+    !optimisticKey ||
+    optimisticKey === pageKey ||
+    getCached(optimisticKey) != null;
+  const activeKey = optimisticReady ? displayKey : pageKey;
 
-  if (optimisticKey) {
-    const cached = getCached(optimisticKey);
-    if (cached) {
-      // Cache hit: corte imediato para o snapshot.
-      node = cached;
-      paneKey = optimisticKey;
-    } else if (optimisticKey !== pageKey) {
-      // Cache miss: mantém a tela atual até a rota destino resolver.
-      const stable = stableRef.current;
-      if (stable) {
-        node = stable.node;
-        paneKey = stable.key;
-      } else {
-        node = children;
-        paneKey = pageKey ?? optimisticKey;
-      }
-    }
-    // optimisticKey === pageKey sem cache: children já é o destino (sem loading.tsx).
-  }
+  const keys = MAIN_NAV_HREFS.filter(
+    (k) => k === activeKey || k === pageKey || getCached(k) != null,
+  );
 
   return (
     <div className="app-page-cache-stack">
-      <div
-        key={paneKey ?? 'page'}
-        className="app-page-cache-pane"
-      >
-        {node}
-      </div>
+      {keys.map((key) => {
+        const active = key === activeKey;
+        const node =
+          key === pageKey && !optimisticKey
+            ? children
+            : (getCached(key) ?? null);
+        if (!node) return null;
+        return (
+          <CachePane key={key} active={active}>
+            {node}
+          </CachePane>
+        );
+      })}
     </div>
   );
 }

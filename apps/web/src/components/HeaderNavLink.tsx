@@ -2,6 +2,7 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { usePageCache } from '@/components/AppPageCache';
 
 function NavPendingMark({ suppress }: { suppress: boolean }) {
@@ -34,7 +35,11 @@ export function HeaderNavLink({
       href={href}
       prefetch
       onClick={() => {
-        showCached(href);
+        // Link inicia navegação em startTransition; sem flushSync o paint
+        // otimista da aba pode ficar adiado até o RSC — troca “lenta”.
+        flushSync(() => {
+          showCached(href);
+        });
       }}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}
