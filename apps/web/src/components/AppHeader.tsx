@@ -29,9 +29,8 @@ export function AppHeader() {
   const router = useRouter();
   const { activeNavKey } = usePageCache();
   const nav = activeNavKey ?? pathname;
-  // Chrome do funil segue a rota real — evita reflow (e flash p/ Leads) enquanto a aba
-  // destino ainda está carregando e o board continua montado.
-  const isFunil = pathname.startsWith('/funil');
+  // Chrome segue a aba visual (inclui pushState sem soft nav).
+  const isFunil = nav.startsWith('/funil');
   const isDashboard = nav.startsWith('/dashboard');
   const isAgenda = nav.startsWith('/agenda');
   const isContatos = nav.startsWith('/contatos');
@@ -47,7 +46,25 @@ export function AppHeader() {
     for (const href of MAIN_NAV_HREFS) {
       router.prefetch(href);
     }
-    // Prefetch 1x ao montar o shell — repetir a cada rota satura a rede no mobile.
+    // Prefetch de novo no idle — aquece RSC das abas antes do 1º toque.
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const warm = () => {
+      for (const href of MAIN_NAV_HREFS) {
+        router.prefetch(href);
+      }
+    };
+    if (typeof window !== 'undefined' && 'requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(warm, { timeout: 1500 });
+    } else {
+      timeoutId = setTimeout(warm, 400);
+    }
+    return () => {
+      if (idleId != null && 'cancelIdleCallback' in window) {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timeoutId != null) clearTimeout(timeoutId);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
 

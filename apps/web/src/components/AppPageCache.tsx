@@ -5,6 +5,7 @@ import {
   memo,
   useCallback,
   useContext,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,24 +16,28 @@ import { usePathname } from 'next/navigation';
 import { MAIN_NAV_HREFS, navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
 
 type PageCacheContextValue = {
-  /** Mostra imediatamente a versão em cache da rota (se existir). */
+  /**
+   * Ativa a aba destino no mesmo frame.
+   * Retorna true se o pane já está montado (switch 100% cliente — sem soft nav).
+   */
   showCached: (href: string) => boolean;
   hasCached: (href: string) => boolean;
-  /** Nav em curso servida do cache — esconde a barra azul de pending. */
+  /** Aba já montada — esconde pending e permite pular a soft nav do Next. */
   instantFromCache: boolean;
-  /** Rota “ativa” visual (inclui overlay otimista). */
+  /** Rota visual ativa (override cliente ∪ pathname). */
   activeNavKey: MainNavHref | null;
-  /** Registra o children RSC da rota atual no keep-alive. */
   registerPage: (key: MainNavHref | null, node: ReactNode) => void;
   optimisticKey: MainNavHref | null;
   pageKey: MainNavHref | null;
   getCached: (key: MainNavHref) => ReactNode | undefined;
+  /** Path visual do shell (pushState sem esperar RSC). */
+  shellPath: string;
 };
 
 const PageCacheContext = createContext<PageCacheContextValue | null>(null);
 
-/** Quantas rotas manter montadas (LRU). Inativas ficam `display:none` + inert. */
-const CACHE_LIMIT = 4;
+/** Primary tabs + extras do “Mais” que o usuário visita com frequência. */
+const CACHE_LIMIT = 6;
 
 export function usePageCache() {
   const ctx = useContext(PageCacheContext);
@@ -42,15 +47,16 @@ export function usePageCache() {
       hasCached: () => false,
       instantFromCache: false,
       activeNavKey: null as MainNavHref | null,
+      shellPath: '',
     };
   }
   return ctx;
 }
 
 /**
- * Provider no shell para troca instantânea das abas.
- * Snapshots em memória + panes visitados **permanecem montados** (keep-alive):
- * 2ª visita = só troca de visibilidade, sem remount da árvore.
+ * Keep-alive real: panes visitados ficam montados com a **mesma** árvore React.
+ * Soft nav do Next NÃO substitui o tree (evita remount/RSC no toque).
+ * Cache hit = só troca `active` + history.pushState (0 wait de rede).
  */
 export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -60,6 +66,8 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const lruRef = useRef<MainNavHref[]>([]);
   const [, bump] = useState(0);
   const [optimisticKey, setOptimisticKey] = useState<MainNavHref | null>(null);
+  /** Path cliente quando pulamos soft nav (cache hit). */
+  const [shellPathOverride, setShellPathOverride] = useState<string | null>(null);
 
   const touchLru = useCallback((key: MainNavHref) => {
     const lru = lruRef.current.filter((k) => k !== key);
@@ -73,10 +81,21 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
 
   const registerPage = useCallback((key: MainNavHref | null, node: ReactNode) => {
     if (!key) return;
-    cacheRef.current.set(key, node);
-    touchLru(key);
-    // Destino chegou — encerra otimista (sem frame intermediário).
+    const isNew = !cacheRef.current.has(key);
+    if (isNew) {
+      // Primeira visita: monta o pane uma vez.
+      cacheRef.current.set(key, node);
+      touchLru(key);
+      bump((n) => n + 1);
+    }
+    // Revisits: DESCARTA o RSC novo — manter a árvore montada (freeze).
+    // Evita remount caro quando a soft nav/pushState sincroniza.
     setOptimisticKey((current) => (current === key ? null : current));
+    setShellPathOverride((current) => {
+      if (!current) return current;
+      const currentKey = navKeyFromPath(current);
+      return currentKey === key ? null : current;
+    });
   }, [touchLru]);
 
   const hasCached = useCallback((href: string) => {
@@ -89,16 +108,47 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const showCached = useCallback((href: string) => {
     const key = navKeyFromPath(href);
     if (!key) return false;
-    if (key === pageKey) return false;
+    if (key === (navKeyFromPath(shellPathOverride ?? pathname))) return false;
     const hit = cacheRef.current.has(key);
     if (hit) touchLru(key);
-    // Sempre marca destino — tab bar acompanha o toque na hora.
+    if (typeof performance !== 'undefined' && performance.mark) {
+      performance.mark('rm-tab-click');
+    }
     setOptimisticKey(key);
+    setShellPathOverride(href);
     bump((n) => n + 1);
+    if (typeof performance !== 'undefined' && performance.mark) {
+      performance.mark('rm-tab-paint');
+      try {
+        performance.measure('rm-tab-switch', 'rm-tab-click', 'rm-tab-paint');
+      } catch {
+        /* ignore */
+      }
+    }
     return hit;
-  }, [pageKey, touchLru]);
+  }, [pathname, shellPathOverride, touchLru]);
 
-  const displayKey = optimisticKey ?? pageKey;
+  // Soft nav do Next alcançou o path — limpa override.
+  useLayoutEffect(() => {
+    setShellPathOverride((current) => {
+      if (!current) return current;
+      return navKeyFromPath(current) === pageKey ? null : current;
+    });
+    setOptimisticKey((current) => (current === pageKey ? null : current));
+  }, [pageKey]);
+
+  // Back/forward do browser.
+  useEffect(() => {
+    function onPopState() {
+      setShellPathOverride(null);
+      setOptimisticKey(null);
+    }
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const shellPath = shellPathOverride ?? pathname;
+  const displayKey = optimisticKey ?? navKeyFromPath(shellPath) ?? pageKey;
   const instantFromCache =
     optimisticKey != null && cacheRef.current.has(optimisticKey);
 
@@ -112,6 +162,7 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
       optimisticKey,
       pageKey,
       getCached,
+      shellPath,
     }),
     [
       showCached,
@@ -122,6 +173,7 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
       optimisticKey,
       pageKey,
       getCached,
+      shellPath,
     ],
   );
 
@@ -130,7 +182,6 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   );
 }
 
-/** Pane isolado: memo evita re-render de abas inativas quando o shell atualiza. */
 const CachePane = memo(function CachePane({
   active,
   children,
@@ -151,8 +202,8 @@ const CachePane = memo(function CachePane({
 });
 
 /**
- * Keep-alive: panes visitados ficam montados; troca = visibilidade.
- * Cache miss: mantém a tela atual visível até o destino existir no cache.
+ * Panes visitados permanecem montados.
+ * Sempre renderiza o snapshot congelado — `children` live só semeia na 1ª visita.
  */
 export function AppPageCachePanes({ children }: { children: ReactNode }) {
   const ctx = useContext(PageCacheContext);
@@ -168,10 +219,9 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
     return <>{children}</>;
   }
 
-  const { optimisticKey, getCached } = ctx;
-  const displayKey = optimisticKey ?? pageKey;
+  const { optimisticKey, getCached, activeNavKey } = ctx;
+  const displayKey = activeNavKey ?? pageKey;
 
-  // Miss: destino ainda sem snapshot — não esconder a tela atual.
   const optimisticReady =
     !optimisticKey ||
     optimisticKey === pageKey ||
@@ -186,10 +236,8 @@ export function AppPageCachePanes({ children }: { children: ReactNode }) {
     <div className="app-page-cache-stack">
       {keys.map((key) => {
         const active = key === activeKey;
-        const node =
-          key === pageKey && !optimisticKey
-            ? children
-            : (getCached(key) ?? null);
+        // Sempre preferir tree congelado; live children só se ainda não há cache.
+        const node = getCached(key) ?? (key === pageKey ? children : null);
         if (!node) return null;
         return (
           <CachePane key={key} active={active}>
