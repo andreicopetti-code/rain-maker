@@ -1,12 +1,20 @@
 .billing-page {
+  /* Scroll próprio: app-shell / keep-alive pane usam overflow:hidden. */
+  flex: 1;
+  min-height: 0;
+  width: 100%;
   max-width: 980px;
   margin: 0 auto;
   padding: 28px 20px 48px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 
 @media (max-width: 899px) {
   .billing-page {
-    padding: 16px 12px calc(24px + env(safe-area-inset-bottom, 0px));
+    padding: 16px 12px 28px;
   }
 
   .billing-header h1 {

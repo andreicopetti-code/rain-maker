@@ -19,20 +19,23 @@ type Props = {
 export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
-  const skipCloseRef = useRef(true);
+  const onCloseRef = useRef(onClose);
+  const openNavRef = useRef<{ pathname: string; activeNavKey: string | null } | null>(null);
   const pathname = usePathname();
   const { activeNavKey } = usePageCache();
   const { theme, toggleTheme } = useTheme();
   const nav = activeNavKey ?? pathname;
 
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) {
-      skipCloseRef.current = true;
+      openNavRef.current = null;
       return;
     }
 
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     }
     document.addEventListener('keydown', onKey);
     const unlock = lockBodyScroll();
@@ -42,16 +45,30 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
       document.removeEventListener('keydown', onKey);
       unlock();
     };
-  }, [open, onClose]);
+  }, [open]);
 
+  // Fecha só quando a rota visual muda *enquanto* o sheet está aberto
+  // (toque em item do Mais / troca de aba). Não reage a identidade de onClose
+  // nem a re-renders do keep-alive (#26/#27) / unreadEmails.
   useEffect(() => {
-    if (!open) return;
-    if (skipCloseRef.current) {
-      skipCloseRef.current = false;
+    if (!open) {
+      openNavRef.current = null;
       return;
     }
-    onClose();
-  }, [pathname, activeNavKey, open, onClose]);
+
+    const key = activeNavKey ?? null;
+    if (!openNavRef.current) {
+      openNavRef.current = { pathname, activeNavKey: key };
+      return;
+    }
+
+    if (
+      openNavRef.current.pathname !== pathname ||
+      openNavRef.current.activeNavKey !== key
+    ) {
+      onCloseRef.current();
+    }
+  }, [pathname, activeNavKey, open]);
 
   if (!open) return null;
 

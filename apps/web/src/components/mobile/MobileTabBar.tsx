@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState, useTransition } from 'react';
 import { usePathname } from 'next/navigation';
 import { getUnreadEmailCount } from '@/app/emails/actions';
 import { usePageCache } from '@/components/AppPageCache';
@@ -21,6 +21,7 @@ export function MobileTabBar() {
 
   const nav = activeNavKey ?? pathname;
   const moreActive = isMobileMoreRoute(nav) || moreOpen;
+  const closeMore = useCallback(() => setMoreOpen(false), []);
 
   // Só no mount (e ao abrir “Mais”) — não a cada troca de aba.
   useEffect(() => {
@@ -90,7 +91,7 @@ export function MobileTabBar() {
 
       <MobileMoreSheet
         open={moreOpen}
-        onClose={() => setMoreOpen(false)}
+        onClose={closeMore}
         unreadEmails={unreadEmails}
       />
     </>
