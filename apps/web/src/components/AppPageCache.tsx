@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { usePathname } from 'next/navigation';
 import { MAIN_NAV_HREFS, navKeyFromPath, type MainNavHref } from '@/lib/nav/main-nav';
+import { PaneActiveProvider } from '@/lib/nav/pane-activity';
 
 type PageCacheContextValue = {
   /**
@@ -36,8 +37,11 @@ type PageCacheContextValue = {
 
 const PageCacheContext = createContext<PageCacheContextValue | null>(null);
 
-/** Primary tabs + extras do “Mais” que o usuário visita com frequência. */
-const CACHE_LIMIT = 6;
+/**
+ * Cap baixo: panes inativos ainda ocupam memória/React tree.
+ * 3 = aba atual + 2 recentes — evita degradar com o uso.
+ */
+const CACHE_LIMIT = 3;
 
 export function usePageCache() {
   const ctx = useContext(PageCacheContext);
@@ -72,11 +76,17 @@ export function AppPageCacheProvider({ children }: { children: ReactNode }) {
   const touchLru = useCallback((key: MainNavHref) => {
     const lru = lruRef.current.filter((k) => k !== key);
     lru.push(key);
+    let evicted = false;
     while (lru.length > CACHE_LIMIT) {
       const evict = lru.shift();
-      if (evict) cacheRef.current.delete(evict);
+      if (evict) {
+        cacheRef.current.delete(evict);
+        evicted = true;
+      }
     }
     lruRef.current = lru;
+    // Desmonta panes evictados (teardown de efeitos/listeners).
+    if (evicted) bump((n) => n + 1);
   }, []);
 
   const registerPage = useCallback((key: MainNavHref | null, node: ReactNode) => {
@@ -196,7 +206,7 @@ const CachePane = memo(function CachePane({
       aria-hidden={!active}
       {...(!active ? { inert: true } : {})}
     >
-      {children}
+      <PaneActiveProvider active={active}>{children}</PaneActiveProvider>
     </div>
   );
 });
