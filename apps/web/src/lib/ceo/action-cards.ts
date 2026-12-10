@@ -1,6 +1,31 @@
 import type { AppointmentTipo } from '@/components/board/types';
 import { APPOINTMENT_TIPOS } from '@/components/board/types';
-import { normalizeScheduledAt } from '@/lib/appointments/datetime';
+import {
+  buildScheduledAt,
+  normalizeScheduledAt,
+  suggestNextApptDateKey,
+  todayInAppTz,
+} from '@/lib/appointments/datetime';
+
+/** Minimal shapes — avoid importing context.ts (circular with prompts). */
+type AgendaLike = {
+  id: string;
+  titulo: string;
+  tipo: string;
+  scheduledAt: string;
+  dealNome: string | null;
+  opportunityId: string | null;
+};
+
+type OppLike = {
+  id: string;
+  title: string;
+  updated_at: string | null;
+  next_appointment?: string | null;
+  next_appt_tipo?: string | null;
+  contact_name?: string | null;
+  contact_company?: string | null;
+};
 
 export const CEO_ACTION_KINDS = ['schedule', 'reschedule', 'complete'] as const;
 export type CeoActionKind = (typeof CEO_ACTION_KINDS)[number];
@@ -283,4 +308,121 @@ Se propor agendar/remarcar/concluir, termine com bloco (UI oculta e mostra botõ
 • scheduledAt ISO -03:00 (só dia → 10:00); máx. 5 ações
 • Sempre escreva o texto da resposta ANTES do bloco; nunca responda só com o JSON
 • Sem ação de agenda → não emita o bloco`;
+}
+
+function dealDisplayName(o: OppLike): string {
+  return (o.contact_company || o.contact_name || o.title || 'Negócio').trim();
+}
+
+function hasFutureAppt(o: OppLike): boolean {
+  return !!o.next_appointment && new Date(o.next_appointment) > new Date();
+}
+
+function daysAgo(dateStr: string | null): number {
+  if (!dateStr) return 0;
+  const d = new Date(dateStr);
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  d.setHours(0, 0, 0, 0);
+  return Math.max(0, Math.floor((now.getTime() - d.getTime()) / 86400000));
+}
+
+/**
+ * Propostas determinísticas a partir da agenda/funil — garante cards úteis
+ * mesmo quando o LLM só devolve títulos ou omite rm-actions.
+ */
+export function buildDeterministicAgendaActions(
+  overdueEvents: AgendaLike[],
+  opps: OppLike[],
+  preferredDealIds: string[] = [],
+): ProposedCeoAction[] {
+  const actions: ProposedCeoAction[] = [];
+  const seenAppt = new Set<string>();
+  const seenDeal = new Set<string>();
+
+  for (const ev of overdueEvents.slice(0, 3)) {
+    if (!ev.id || seenAppt.has(ev.id)) continue;
+    seenAppt.add(ev.id);
+    actions.push({
+      kind: 'complete',
+      appointmentId: ev.id,
+      title: ev.titulo,
+      dealName: ev.dealNome,
+      opportunityId: ev.opportunityId,
+    });
+  }
+
+  const preferred = new Set(preferredDealIds.map((id) => id.toLowerCase()));
+  const candidates = [...opps]
+    .filter((o) => !hasFutureAppt(o))
+    .sort((a, b) => {
+      const ap = preferred.has(a.id.toLowerCase()) ? 0 : 1;
+      const bp = preferred.has(b.id.toLowerCase()) ? 0 : 1;
+      if (ap !== bp) return ap - bp;
+      return daysAgo(b.updated_at) - daysAgo(a.updated_at);
+    });
+
+  const when = buildScheduledAt(suggestNextApptDateKey(todayInAppTz()), '10:00');
+  for (const o of candidates) {
+    if (actions.length >= 5) break;
+    if (seenDeal.has(o.id)) continue;
+    // Skip if we already proposed complete for this deal's overdue appt only — still schedule next
+    seenDeal.add(o.id);
+    const tipo = (o.next_appt_tipo as AppointmentTipo | null) || 'ligacao';
+    const safeTipo = TIPO_SET.has(tipo) ? tipo : 'ligacao';
+    actions.push({
+      kind: 'schedule',
+      opportunityId: o.id,
+      tipo: safeTipo as AppointmentTipo,
+      title: `Retorno — ${dealDisplayName(o)}`.slice(0, 120),
+      scheduledAt: when,
+      dealName: dealDisplayName(o),
+      note: daysAgo(o.updated_at) >= 7
+        ? `Parado ${daysAgo(o.updated_at)}d — reativar`
+        : 'Sem compromisso futuro',
+    });
+  }
+
+  return actions.slice(0, 5);
+}
+
+/** Merge AI actions with deterministic fallbacks (AI first, then fill gaps). */
+export function mergeCeoActions(
+  primary: ProposedCeoAction[],
+  fallback: ProposedCeoAction[],
+  grounding: CeoActionGrounding,
+  limit = 5,
+): ProposedCeoAction[] {
+  const groundedPrimary = groundCeoActions(primary, grounding);
+  const groundedFallback = groundCeoActions(fallback, grounding);
+  const out: ProposedCeoAction[] = [];
+  const keys = new Set<string>();
+
+  const keyOf = (a: ProposedCeoAction) =>
+    a.kind === 'schedule'
+      ? `schedule:${a.opportunityId}`
+      : `${a.kind}:${a.appointmentId}`;
+
+  for (const a of [...groundedPrimary, ...groundedFallback]) {
+    const k = keyOf(a);
+    if (keys.has(k)) continue;
+    keys.add(k);
+    out.push(a);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** True when the model only echoed section headers without real deal content. */
+export function isThinAgendaResponse(content: string): boolean {
+  const text = content.replace(/```[\s\S]*?```/g, '').trim();
+  if (!text) return true;
+  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length <= 3) return true;
+  const hasDealMarker = /\[id:\s*[0-9a-f-]+\]/i.test(text) || /\*\*[^*]{2,}\*\*/.test(text);
+  const headerOnly = lines.every((l) =>
+    /^(📅|🔴|🟡|🟢|ORGANIZAR|ATRASADOS|AGENDAR|PRIORIDADE)/i.test(l) ||
+    /^#{1,3}\s/.test(l),
+  );
+  return headerOnly || !hasDealMarker;
 }

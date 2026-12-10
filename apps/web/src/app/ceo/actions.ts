@@ -29,6 +29,9 @@ import {
 import { suggestChallengeDeadlineLabel } from '@/lib/ceo/challenge';
 import { buildDealLinks, groundAiResponse, type DealLink } from '@/lib/ceo/deal-links';
 import {
+  buildDeterministicAgendaActions,
+  isThinAgendaResponse,
+  mergeCeoActions,
   parseCeoActions,
   type ProposedCeoAction,
 } from '@/lib/ceo/action-cards';
@@ -577,14 +580,47 @@ export async function askCeo(
     const appointmentIds = new Set(
       [...agendaEvents, ...overdueEvents].map((e) => e.id.toLowerCase()),
     );
-    const parsed = parseCeoActions(grounded, { dealIds, appointmentIds });
-    const actions = mode === 'challenge' ? [] : parsed.actions;
-    // If the model returned only the rm-actions fence, keep a short fallback text
-    const content =
-      parsed.content.trim() ||
-      (actions.length > 0
-        ? 'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.'
-        : '');
+    const grounding = { dealIds, appointmentIds };
+    const parsed = parseCeoActions(grounded, grounding);
+
+    const wantsAgendaActions =
+      mode !== 'challenge' && (chipFocus === 'agenda' || mode === 'briefing' || parsed.actions.length > 0);
+
+    const preferredIds = [
+      ...classif.fechar.map((d) => d.id),
+      ...classif.risco.map((d) => d.id),
+    ];
+    const deterministic = wantsAgendaActions
+      ? buildDeterministicAgendaActions(overdueEvents, opps, preferredIds)
+      : [];
+
+    const actions =
+      mode === 'challenge'
+        ? []
+        : mergeCeoActions(parsed.actions, deterministic, grounding, 5);
+
+    let content = parsed.content.trim();
+    if (wantsAgendaActions && isThinAgendaResponse(content) && actions.length > 0) {
+      const lines = [
+        '📅 ORGANIZAR A SEMANA',
+        '',
+        'Priorizei o que destrava a carteira com base nos compromissos atrasados e nos negócios sem agenda.',
+        'Confirme os cards abaixo para aplicar — nada é gravado automaticamente.',
+      ];
+      for (const a of actions) {
+        if (a.kind === 'complete') {
+          lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — marcar feito (${a.title || 'atrasado'})`);
+        } else if (a.kind === 'schedule') {
+          lines.push(`• **${a.dealName || 'Negócio'}** [id:${a.opportunityId}] — agendar ${a.title}`);
+        } else {
+          lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — remarcar`);
+        }
+      }
+      content = lines.join('\n');
+    } else if (!content && actions.length > 0) {
+      content =
+        'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.';
+    }
     if (!content.trim()) {
       return { error: toUserFacingAiError('empty_content') };
     }

@@ -965,19 +965,26 @@ ${buildAgendaAnswerTemplate()}`;
 
 function buildAgendaAnswerTemplate(): string {
   return `
-FORMATO — responda curto (máx. ~20 linhas) nesta estrutura:
+FORMATO OBRIGATÓRIO — responda EXATAMENTE nesta estrutura (como nos outros chips).
+PROIBIDO responder só com títulos de seção vazios.
 
 📅 ORGANIZAR A SEMANA
 
-🔴 ATRASADOS (máx. 3)
-1. **NOME** [id:<uuid>] — appt=<uuid>
-→ Marcar feito OU remarcar até DD/MM HH:mm
+🔴 ATRASADOS
+1. **NOME EXATO** [id:<uuid>]
+appt=<uuid> · tipo · data atrasada
+→ Marcar feito OU remarcar para DD/MM às HH:mm — frase fluente
 
-🟡 AGENDAR (máx. 3, sem compromisso futuro)
-1. **NOME** [id:<uuid>]
-→ tipo + objetivo + DD/MM HH:mm
+🟡 SEM AGENDA (parados / FECHAR / RISCO)
+1. **NOME EXATO** [id:<uuid>]
+Etapa · Classificação · X dias parado
+→ Agendar ligacao/retorno até DD/MM às HH:mm com objetivo concreto
 
-Regras: só ids do contexto; texto ANTES do \`\`\`rm-actions\`\`\`; máx. 5 actions no bloco; sem "|"`;
+Regras:
+• Pelo menos 2 negócios com nome + [id:<uuid>] do contexto — nunca invente
+• Cada item = 3 linhas (numerado, meta, → ação)
+• Texto completo ANTES do bloco \`\`\`rm-actions\`\`\` (máx. 5 actions)
+• PROIBIDO "|" ; PROIBIDO só "📅 ORGANIZAR A SEMANA" / "🔴 ATRASADOS" sem empresas`;
 }
 
 function buildPromptHeader(health: HealthScore, stageConfig: FunnelStageConfig[]): string {

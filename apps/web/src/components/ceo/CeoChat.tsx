@@ -57,19 +57,19 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
     chips: [
       {
         id: 'fechar', label: 'Fechar agora', focus: 'fechar', variant: 'green', countKey: 'fechar',
-        prompt: 'Liste até 3 negócios para fechar esta semana. Use o formato de cards do sistema (🔥 FECHAR AGORA). Inclua bloco rm-actions para agendar os próximos passos.',
-      },
-      {
-        id: 'agenda', label: 'Organizar semana', focus: 'agenda', variant: 'green',
-        prompt: 'Organize minha agenda comercial desta semana: conclua ou remarque atrasados, agende retorno nos negócios parados sem compromisso e priorize FECHAR/RISCO. Use o formato 📅 ORGANIZAR A SEMANA e emita o bloco rm-actions.',
+        prompt: 'Liste até 3 negócios para fechar esta semana. Use o formato de cards do sistema (🔥 FECHAR AGORA).',
       },
       {
         id: 'risco', label: 'Em risco', focus: 'risco', variant: 'amber', countKey: 'risco',
-        prompt: 'Quais negócios estão em risco de se perder? Para cada um: causa provável e ações específicas para reverter. Se a ação for compromisso, emita rm-actions.',
+        prompt: 'Quais negócios estão em risco de se perder? Para cada um: causa provável e ações específicas para reverter.',
       },
       {
         id: 'parados', label: 'Parados', focus: 'parados', variant: 'amber',
-        prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um. Agende follow-ups via rm-actions.',
+        prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um.',
+      },
+      {
+        id: 'agenda', label: 'Agenda', focus: 'agenda', variant: 'green',
+        prompt: 'Organize a agenda desta semana com negócios REAIS do funil: (1) atrasados — marcar feito ou remarcar; (2) parados/FECHAR/RISCO sem compromisso — agendar retorno com data/hora. Liste empresas com [id] e ações concretas; termine com bloco rm-actions.',
       },
       {
         id: 'descartar', label: 'Descartar', focus: 'descartar', variant: 'muted', countKey: 'descartar',

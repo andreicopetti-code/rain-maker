@@ -675,24 +675,24 @@
 /* ── Action Bar ── */
 .ceo-action-bar {
   display: flex;
-  align-items: stretch;
+  flex-wrap: wrap;
+  align-items: center;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 0 20px;
-  gap: 0;
+  padding: 6px 16px 8px;
+  gap: 4px 0;
   flex-shrink: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
+  overflow-x: visible;
+  overflow-y: visible;
   min-height: 52px;
+  row-gap: 4px;
 }
-.ceo-action-bar::-webkit-scrollbar { display: none; }
 
 .ceo-action-group {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 0;
+  padding: 4px 0;
   flex-shrink: 0;
 }
 
