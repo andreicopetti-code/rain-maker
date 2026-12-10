@@ -271,24 +271,16 @@ export function formatTipoLabel(tipo: AppointmentTipo | string): string {
 export function buildActionCardsPromptSection(): string {
   return `
 ═══════════════════════════════
-AÇÕES CONFIRMÁVEIS (AGENDA) — OBRIGATÓRIO QUANDO PROPUSER AGENDA
+AÇÕES CONFIRMÁVEIS (AGENDA)
 ═══════════════════════════════
-Além do texto para o usuário, quando sugerir agendar, remarcar ou concluir um compromisso, termine a resposta com um bloco JSON (a UI oculta o bloco e mostra botões de confirmação):
+Se propor agendar/remarcar/concluir, termine com bloco (UI oculta e mostra botões):
 
 \`\`\`rm-actions
-{"actions":[
-  {"kind":"schedule","opportunityId":"<uuid do negócio>","tipo":"ligacao","title":"Ligar para Contato","scheduledAt":"2026-12-11T10:00:00-03:00","dealName":"Empresa"},
-  {"kind":"reschedule","appointmentId":"<uuid do compromisso>","scheduledAt":"2026-12-12T15:00:00-03:00","title":"Retorno","dealName":"Empresa"},
-  {"kind":"complete","appointmentId":"<uuid do compromisso>","title":"Reunião","dealName":"Empresa"}
-]}
+{"actions":[{"kind":"schedule","opportunityId":"<uuid>","tipo":"ligacao","title":"Ligar","scheduledAt":"2026-12-11T10:00:00-03:00","dealName":"Empresa"},{"kind":"complete","appointmentId":"<uuid>","title":"Reunião","dealName":"Empresa"},{"kind":"reschedule","appointmentId":"<uuid>","scheduledAt":"2026-12-12T15:00:00-03:00","title":"Retorno","dealName":"Empresa"}]}
 \`\`\`
 
-Regras:
-• kind permitido: schedule | reschedule | complete
-• Use SOMENTE opportunityId / appointmentId (appt=<uuid>) presentes no contexto — nunca invente ids
-• scheduledAt em ISO com fuso de Brasília (-03:00). Se só tiver dia, use 10:00
-• tipo ∈ reuniao,ligacao,whatsapp,email,visita,proposta,followup,demonstracao,outro
-• Máx. 5 ações por resposta; priorize o que destrava receita esta semana
-• NÃO diga ao usuário para "copiar o JSON" — o bloco é técnico
-• Se não houver ação de agenda concreta, NÃO emita o bloco`;
+• kind: schedule | reschedule | complete — só ids do contexto (nunca invente)
+• scheduledAt ISO -03:00 (só dia → 10:00); máx. 5 ações
+• Sempre escreva o texto da resposta ANTES do bloco; nunca responda só com o JSON
+• Sem ação de agenda → não emita o bloco`;
 }

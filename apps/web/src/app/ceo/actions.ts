@@ -138,7 +138,7 @@ function toUserFacingAiError(raw: string): string {
     return 'Não foi possível conectar ao RainMaker IA. Verifique sua internet e tente novamente.';
   }
   if (msg.includes('empty_content') || msg.includes('sem resposta')) {
-    return 'A IA não retornou conteúdo. Tente novamente ou alterne para Nexus.';
+    return 'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).';
   }
 
   return 'Não foi possível gerar a resposta agora. Tente novamente em instantes.';
@@ -150,7 +150,7 @@ async function callProxyAi(
   messages: ChatMessage[],
   maxAttempts = 3,
   temperature = 0.4,
-  opts: { provider?: 'groq' | 'deepseek'; model?: string } = {},
+  opts: { provider?: 'groq' | 'deepseek'; model?: string; maxTokens?: number } = {},
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
   let lastRaw = '';
 
@@ -169,6 +169,7 @@ async function callProxyAi(
           temperature,
           provider: opts.provider,
           model: opts.model,
+          max_tokens: opts.maxTokens ?? 4096,
         }),
       });
     } catch {
@@ -215,6 +216,31 @@ function trimChatHistory(history: ChatMessage[]): ChatMessage[] {
     const c = m.content;
     return !(c.includes('⏰ HOJE') && c.includes('🧭 DIAGNÓSTICO'));
   });
+}
+
+/** Pull visible text from OpenAI-compatible / reasoning model payloads. */
+function extractAiMessageContent(data: Record<string, unknown>): string {
+  const choices = data.choices as
+    | Array<{
+        message?: {
+          content?: string | null;
+          reasoning_content?: string | null;
+          reasoning?: string | null;
+        };
+        text?: string | null;
+      }>
+    | undefined;
+  const message = choices?.[0]?.message;
+  const candidates = [
+    message?.content,
+    message?.reasoning_content,
+    message?.reasoning,
+    choices?.[0]?.text,
+  ];
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim();
+  }
+  return '';
 }
 
 export type CeoPageData = {
@@ -520,18 +546,29 @@ export async function askCeo(
     const proxyResult = await callProxyAi(functionUrl, token, finalMessages, 3, temperature, {
       provider: resolvedProvider,
       model,
+      maxTokens: 4096,
     });
 
     if (!proxyResult.ok) {
       return { error: proxyResult.error };
     }
 
-    const data = proxyResult.data;
-    const choices = data.choices as
-      | Array<{ message?: { content?: string | null; reasoning_content?: string | null } }>
-      | undefined;
-    const message = choices?.[0]?.message;
-    const rawContent = String(message?.content ?? message?.reasoning_content ?? '').trim();
+    let data = proxyResult.data;
+    let rawContent = extractAiMessageContent(data);
+
+    // gpt-oss / thinking models sometimes return empty content on the first try
+    if (!rawContent) {
+      const retry = await callProxyAi(functionUrl, token, finalMessages, 2, Math.min(temperature + 0.15, 0.6), {
+        provider: resolvedProvider,
+        model,
+        maxTokens: 4096,
+      });
+      if (retry.ok) {
+        data = retry.data;
+        rawContent = extractAiMessageContent(data);
+      }
+    }
+
     if (!rawContent) {
       return { error: toUserFacingAiError('empty_content') };
     }
@@ -541,8 +578,16 @@ export async function askCeo(
       [...agendaEvents, ...overdueEvents].map((e) => e.id.toLowerCase()),
     );
     const parsed = parseCeoActions(grounded, { dealIds, appointmentIds });
-    const content = parsed.content;
     const actions = mode === 'challenge' ? [] : parsed.actions;
+    // If the model returned only the rm-actions fence, keep a short fallback text
+    const content =
+      parsed.content.trim() ||
+      (actions.length > 0
+        ? 'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.'
+        : '');
+    if (!content.trim()) {
+      return { error: toUserFacingAiError('empty_content') };
+    }
     const usage = data.usage as { prompt_tokens: number; completion_tokens: number } | undefined;
     const usedModel =
       (typeof data.model === 'string' && data.model) || model;

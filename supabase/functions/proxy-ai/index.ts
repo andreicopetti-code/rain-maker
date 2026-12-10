@@ -52,11 +52,13 @@ Deno.serve(async (req: Request) => {
       temperature = 0.4,
       provider: bodyProvider,
       model: bodyModel,
+      max_tokens: bodyMaxTokens,
     } = body as {
       messages: { role: string; content: string }[]
       model?: string
       temperature?: number
       provider?: Provider
+      max_tokens?: number
     }
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -81,10 +83,16 @@ Deno.serve(async (req: Request) => {
 
     // DeepSeek V4 defaults to thinking mode. Thinking tokens count against max_tokens;
     // without disabling it, content often comes back empty and the UI looks like a silent no-op.
+    // Groq gpt-oss also spends budget on reasoning — 1800 was often exhausted before content.
+    const defaultMax = provider === 'deepseek' ? 4096 : 4096
+    const maxTokens =
+      typeof bodyMaxTokens === 'number' && bodyMaxTokens > 0
+        ? Math.min(Math.floor(bodyMaxTokens), 8192)
+        : defaultMax
     const payload: Record<string, unknown> = {
       model,
       messages,
-      max_tokens: provider === 'deepseek' ? 4096 : 1800,
+      max_tokens: maxTokens,
       temperature,
     }
     if (provider === 'deepseek') {

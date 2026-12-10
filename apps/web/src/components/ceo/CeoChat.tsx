@@ -854,10 +854,18 @@ export function CeoChat({ pageData }: Props) {
         const result = await askCeo([], 'briefing', null, aiProviderRef.current);
         if ('error' in result) {
           addMessage('assistant', result.error);
-        } else if (!result.content.trim()) {
-          addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
+        } else if (!result.content.trim() && !(result.actions && result.actions.length > 0)) {
+          addMessage(
+            'assistant',
+            'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
+          );
         } else {
-          addMessage('assistant', result.content, result.actions);
+          addMessage(
+            'assistant',
+            result.content.trim() ||
+              'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.',
+            result.actions,
+          );
           applyQuotaFromResult(result);
         }
       } catch {
@@ -939,10 +947,18 @@ export function CeoChat({ pageData }: Props) {
         );
         if ('error' in result) {
           addMessage('assistant', result.error);
-        } else if (!result.content.trim()) {
-          addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
+        } else if (!result.content.trim() && !(result.actions && result.actions.length > 0)) {
+          addMessage(
+            'assistant',
+            'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
+          );
         } else {
-          addMessage('assistant', result.content, result.actions);
+          addMessage(
+            'assistant',
+            result.content.trim() ||
+              'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.',
+            result.actions,
+          );
           applyQuotaFromResult(result);
         }
       } catch {

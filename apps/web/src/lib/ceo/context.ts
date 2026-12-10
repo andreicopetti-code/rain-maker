@@ -965,28 +965,19 @@ ${buildAgendaAnswerTemplate()}`;
 
 function buildAgendaAnswerTemplate(): string {
   return `
-FORMATO OBRIGATÓRIO — responda EXATAMENTE nesta estrutura (copie os títulos):
+FORMATO — responda curto (máx. ~20 linhas) nesta estrutura:
 
 📅 ORGANIZAR A SEMANA
 
-🔴 ATRASADOS / CONCLUIR
+🔴 ATRASADOS (máx. 3)
+1. **NOME** [id:<uuid>] — appt=<uuid>
+→ Marcar feito OU remarcar até DD/MM HH:mm
+
+🟡 AGENDAR (máx. 3, sem compromisso futuro)
 1. **NOME** [id:<uuid>]
-appt=<uuid> · tipo · data atrasada
-→ Marcar feito OU remarcar com nova data concreta
+→ tipo + objetivo + DD/MM HH:mm
 
-🟡 AGENDAR (sem compromisso futuro)
-1. **NOME** [id:<uuid>]
-Etapa · Classificação · dias parado
-→ Tipo de compromisso + objetivo + dia/hora nesta semana
-
-🟢 PRIORIDADE DE RECEITA
-1–3 negócios de FECHAR/RISCO com o próximo compromisso já definido acima
-
-Regras:
-• Use appt=<uuid> e [id:<uuid>] só do contexto
-• Cada item precisa de verbo + canal + prazo
-• Emita o bloco \`\`\`rm-actions\`\`\` no final com schedule/reschedule/complete
-• PROIBIDO "|" nas frases; PROIBIDO inventar compromissos sem id`;
+Regras: só ids do contexto; texto ANTES do \`\`\`rm-actions\`\`\`; máx. 5 actions no bloco; sem "|"`;
 }
 
 function buildPromptHeader(health: HealthScore, stageConfig: FunnelStageConfig[]): string {
