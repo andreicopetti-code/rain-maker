@@ -426,3 +426,33 @@ export function isThinAgendaResponse(content: string): boolean {
   );
   return headerOnly || !hasDealMarker;
 }
+
+/** Build a short PT summary from actions (never show model scratchpad). */
+export function buildAgendaFallbackContent(actions: ProposedCeoAction[]): string {
+  if (actions.length === 0) {
+    return [
+      '📅 ORGANIZAR A SEMANA',
+      '',
+      'Não há atrasados nem negócios sem próximo compromisso na carteira carregada.',
+      'Sua agenda dos próximos dias já está preenchida — use os chips Fechar agora / Em risco para priorizar receita, ou abra a Agenda para ajustar horários.',
+    ].join('\n');
+  }
+
+  const lines = [
+    '📅 ORGANIZAR A SEMANA',
+    '',
+    'Priorizei o que destrava a carteira (atrasados e negócios sem compromisso).',
+    'Confirme os cards abaixo para aplicar — nada é gravado automaticamente.',
+    '',
+  ];
+  for (const a of actions) {
+    if (a.kind === 'complete') {
+      lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — marcar feito${a.title ? ` (${a.title})` : ''}`);
+    } else if (a.kind === 'schedule') {
+      lines.push(`• **${a.dealName || 'Negócio'}** [id:${a.opportunityId}] — agendar: ${a.title}`);
+    } else {
+      lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — remarcar`);
+    }
+  }
+  return lines.join('\n');
+}

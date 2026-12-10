@@ -29,6 +29,7 @@ import {
 import { suggestChallengeDeadlineLabel } from '@/lib/ceo/challenge';
 import { buildDealLinks, groundAiResponse, type DealLink } from '@/lib/ceo/deal-links';
 import {
+  buildAgendaFallbackContent,
   buildDeterministicAgendaActions,
   isThinAgendaResponse,
   mergeCeoActions,
@@ -221,7 +222,10 @@ function trimChatHistory(history: ChatMessage[]): ChatMessage[] {
   });
 }
 
-/** Pull visible text from OpenAI-compatible / reasoning model payloads. */
+/**
+ * Visible answer only — never surface chain-of-thought / reasoning dumps
+ * (gpt-oss often fills reasoning_content with English scratchpad).
+ */
 function extractAiMessageContent(data: Record<string, unknown>): string {
   const choices = data.choices as
     | Array<{
@@ -234,16 +238,39 @@ function extractAiMessageContent(data: Record<string, unknown>): string {
       }>
     | undefined;
   const message = choices?.[0]?.message;
-  const candidates = [
-    message?.content,
-    message?.reasoning_content,
-    message?.reasoning,
-    choices?.[0]?.text,
+  const primary = typeof message?.content === 'string' ? message.content.trim() : '';
+  if (primary) return primary;
+  const text = typeof choices?.[0]?.text === 'string' ? choices[0].text.trim() : '';
+  return text;
+}
+
+/** English CoT / scratchpad that must not reach the chat UI. */
+function looksLikeReasoningDump(text: string): boolean {
+  const t = text.trim();
+  if (!t) return true;
+  const lower = t.toLowerCase();
+  const cotSignals = [
+    'the user wants',
+    'i need to',
+    'let me',
+    'looking at',
+    'first,',
+    'so today is',
+    'chain of thought',
+    'step by step',
+    'i\'ll list',
+    'i will list',
+    'producing the',
+    'at least 2 businesses',
+    'rm-actions',
   ];
-  for (const c of candidates) {
-    if (typeof c === 'string' && c.trim()) return c.trim();
-  }
-  return '';
+  const hits = cotSignals.filter((s) => lower.includes(s)).length;
+  if (hits >= 2) return true;
+  // Mostly English function words + almost no PT accents/structure
+  const ptMarks = (t.match(/[áàâãéêíóôõúç]|negócio|compromisso|atrasad|agendar|remarcar/gi) || []).length;
+  const enMarks = (t.match(/\b(the|and|with|from|that|this|have|need|looking|today|week)\b/gi) || []).length;
+  if (enMarks >= 8 && ptMarks <= 2) return true;
+  return false;
 }
 
 export type CeoPageData = {
@@ -600,26 +627,18 @@ export async function askCeo(
         : mergeCeoActions(parsed.actions, deterministic, grounding, 5);
 
     let content = parsed.content.trim();
-    if (wantsAgendaActions && isThinAgendaResponse(content) && actions.length > 0) {
-      const lines = [
-        '📅 ORGANIZAR A SEMANA',
-        '',
-        'Priorizei o que destrava a carteira com base nos compromissos atrasados e nos negócios sem agenda.',
-        'Confirme os cards abaixo para aplicar — nada é gravado automaticamente.',
-      ];
-      for (const a of actions) {
-        if (a.kind === 'complete') {
-          lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — marcar feito (${a.title || 'atrasado'})`);
-        } else if (a.kind === 'schedule') {
-          lines.push(`• **${a.dealName || 'Negócio'}** [id:${a.opportunityId}] — agendar ${a.title}`);
-        } else {
-          lines.push(`• **${a.dealName || a.title || 'Compromisso'}** — remarcar`);
-        }
-      }
-      content = lines.join('\n');
+    const badAnswer =
+      !content ||
+      looksLikeReasoningDump(content) ||
+      (wantsAgendaActions && isThinAgendaResponse(content));
+
+    if (wantsAgendaActions && badAnswer) {
+      content = buildAgendaFallbackContent(actions);
     } else if (!content && actions.length > 0) {
-      content =
-        'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.';
+      content = buildAgendaFallbackContent(actions);
+    } else if (looksLikeReasoningDump(content)) {
+      // Non-agenda chips: never show English CoT either
+      content = '';
     }
     if (!content.trim()) {
       return { error: toUserFacingAiError('empty_content') };
