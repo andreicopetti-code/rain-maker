@@ -69,8 +69,8 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
       },
       {
         id: 'agenda', label: 'Agenda', focus: 'agenda', variant: 'green',
-        prompt: 'Organize a agenda desta semana com negócios REAIS do funil: (1) atrasados — marcar feito ou remarcar; (2) parados/FECHAR/RISCO sem compromisso — agendar retorno com data/hora. Liste empresas com [id] e ações concretas; termine com bloco rm-actions.',
-      },
+        prompt: 'Organize minha agenda desta semana: o que está atrasado e o que preciso agendar.',
+      }
       {
         id: 'descartar', label: 'Descartar', focus: 'descartar', variant: 'muted', countKey: 'descartar',
         prompt: 'Quais negócios devo descartar da carteira agora? Justifique com dados concretos e diga como liberar o foco da equipe.',
