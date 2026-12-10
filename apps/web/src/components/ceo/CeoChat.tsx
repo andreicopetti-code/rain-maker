@@ -7,6 +7,7 @@ import { askCeo, type AiProvider, type ChatMessage, type CeoPageData } from '@/a
 import { APP_AI_AVATAR_LABEL } from '@/lib/brand';
 import type { ChipFocus } from '@/lib/ceo/context';
 import { resolveDealId as matchDealId, stripDealIdMarkers } from '@/lib/ceo/deal-links';
+import type { ProposedCeoAction } from '@/lib/ceo/action-cards';
 import {
   buildStoredChallenge,
   loadStoredChallenge,
@@ -14,10 +15,16 @@ import {
   type StoredChallenge,
   getChallengeBarSummary,
 } from '@/lib/ceo/challenge';
+import { CeoActionCards } from '@/components/ceo/CeoActionCards';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string };
+type Message = {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  actions?: ProposedCeoAction[];
+};
 type Props   = { pageData: CeoPageData };
 
 const AI_PROVIDER_STORAGE_KEY = 'rm-ai-provider';
@@ -50,15 +57,19 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
     chips: [
       {
         id: 'fechar', label: 'Fechar agora', focus: 'fechar', variant: 'green', countKey: 'fechar',
-        prompt: 'Liste até 3 negócios para fechar esta semana. Use o formato de cards do sistema (🔥 FECHAR AGORA).',
+        prompt: 'Liste até 3 negócios para fechar esta semana. Use o formato de cards do sistema (🔥 FECHAR AGORA). Inclua bloco rm-actions para agendar os próximos passos.',
+      },
+      {
+        id: 'agenda', label: 'Organizar semana', focus: 'agenda', variant: 'green',
+        prompt: 'Organize minha agenda comercial desta semana: conclua ou remarque atrasados, agende retorno nos negócios parados sem compromisso e priorize FECHAR/RISCO. Use o formato 📅 ORGANIZAR A SEMANA e emita o bloco rm-actions.',
       },
       {
         id: 'risco', label: 'Em risco', focus: 'risco', variant: 'amber', countKey: 'risco',
-        prompt: 'Quais negócios estão em risco de se perder? Para cada um: causa provável e ações específicas para reverter.',
+        prompt: 'Quais negócios estão em risco de se perder? Para cada um: causa provável e ações específicas para reverter. Se a ação for compromisso, emita rm-actions.',
       },
       {
         id: 'parados', label: 'Parados', focus: 'parados', variant: 'amber',
-        prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um.',
+        prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um. Agende follow-ups via rm-actions.',
       },
       {
         id: 'descartar', label: 'Descartar', focus: 'descartar', variant: 'muted', countKey: 'descartar',
@@ -103,6 +114,7 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
 function ChipIcon({ id }: { id: string }) {
   const paths: Record<string, React.ReactNode> = {
     fechar:       <><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></>,
+    agenda:       <><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" strokeWidth="1.5"/><line x1="8" y1="3" x2="8" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><line x1="16" y1="3" x2="16" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/></>,
     risco:        <><path d="M12 3L2 20h20L12 3z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/><line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="12" cy="17" r="0.75" fill="currentColor"/></>,
     parados:      <><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" fill="none"/><polyline points="12 7 12 12 15 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></>,
     descartar:    <><polyline points="3 6 5 6 21 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/><path d="M19 6l-1 14H6L5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/><path d="M9 6V4h6v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></>,
@@ -702,7 +714,14 @@ function MessageBubble({
       <div className="ceo-msg-bubble" ref={bubbleRef}>
         {isUser
           ? msg.content
-          : <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
+          : (
+            <>
+              <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
+              {msg.actions && msg.actions.length > 0 && (
+                <CeoActionCards actions={msg.actions} onOpenDeal={onOpenDeal} />
+              )}
+            </>
+          )
         }
       </div>
     </div>
@@ -810,8 +829,17 @@ export function CeoChat({ pageData }: Props) {
     return messages.map((m) => ({ role: m.role, content: m.content }));
   }
 
-  function addMessage(role: 'user' | 'assistant', content: string) {
-    setMessages((prev) => [...prev, { id: uid(), role, content }]);
+  function addMessage(
+    role: 'user' | 'assistant',
+    content: string,
+    actions?: ProposedCeoAction[],
+  ) {
+    setMessages((prev) => [...prev, {
+      id: uid(),
+      role,
+      content,
+      ...(actions && actions.length > 0 ? { actions } : {}),
+    }]);
   }
 
   function applyQuotaFromResult(result: { aiUsed: number; aiLimit: number }) {
@@ -829,7 +857,7 @@ export function CeoChat({ pageData }: Props) {
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage('assistant', result.content);
+          addMessage('assistant', result.content, result.actions);
           applyQuotaFromResult(result);
         }
       } catch {
@@ -914,7 +942,7 @@ export function CeoChat({ pageData }: Props) {
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage('assistant', result.content);
+          addMessage('assistant', result.content, result.actions);
           applyQuotaFromResult(result);
         }
       } catch {

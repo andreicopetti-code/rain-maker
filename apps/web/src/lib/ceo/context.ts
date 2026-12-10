@@ -6,6 +6,7 @@ import {
   formatGoalsForPrompt,
   type RevenueGoalsProgress,
 } from '@/lib/goals/revenue-goals';
+import { buildActionCardsPromptSection } from './action-cards';
 import { buildPlaybookSection, getStagePlaybook } from './playbook';
 import {
   activeStageIndex,
@@ -40,17 +41,20 @@ export type OppRow = {
 };
 
 export type AgendaEvent = {
+  id: string;
   titulo: string;
   tipo: string;
   scheduledAt: string;
   dealNome: string | null;
   dealEtapa: string | null;
+  opportunityId: string | null;
 };
 
 export type ChipFocus =
   | 'fechar' | 'risco' | 'parados' | 'descartar' | 'perdas'
   | 'velocidade' | 'conversao' | 'concentracao' | 'meta' | 'movimentos'
   | 'visao'
+  | 'agenda'
   | null;
 
 const TIER_ORDER: Record<string, number> = { E: 0, G: 1, M: 2, P: 3 };
@@ -228,6 +232,13 @@ function buildDealsCompact(opps: OppRow[], focus: ChipFocus, stageConfig: Funnel
       deals = sortByPriority(active).slice(0, 12);
       break;
 
+    case 'agenda':
+      // Sem compromisso futuro + avançados / parados — base para organizar a semana
+      deals = sortByPriority(
+        active.filter((o) => !hasFutureAppt(o) || daysAgo(o.updated_at) >= 7),
+      ).slice(0, 15);
+      break;
+
     default:
       deals = sortByPriority(active);
   }
@@ -246,7 +257,22 @@ function buildAgendaLines(events: AgendaEvent[]): string {
       const deal = ev.dealNome
         ? ` [${ev.dealNome}${ev.dealEtapa ? ' · ' + ev.dealEtapa : ''}]`
         : '';
-      return `${fmtApptDate(ev.scheduledAt)} — ${ev.tipo.replace('followup', 'retorno').replace('demonstracao', 'demo')}: ${ev.titulo}${deal}`;
+      const opp = ev.opportunityId ? ` [id:${ev.opportunityId}]` : '';
+      return `appt=${ev.id} | ${fmtApptDate(ev.scheduledAt)} — ${ev.tipo.replace('followup', 'retorno').replace('demonstracao', 'demo')}: ${ev.titulo}${deal}${opp}`;
+    })
+    .join('\n');
+}
+
+function buildOverdueAgendaLines(events: AgendaEvent[]): string {
+  if (!events.length) return 'Nenhum compromisso atrasado.';
+  return events
+    .slice(0, 12)
+    .map((ev) => {
+      const deal = ev.dealNome
+        ? ` [${ev.dealNome}${ev.dealEtapa ? ' · ' + ev.dealEtapa : ''}]`
+        : '';
+      const opp = ev.opportunityId ? ` [id:${ev.opportunityId}]` : '';
+      return `appt=${ev.id} | ATRASADO ${fmtApptDate(ev.scheduledAt)} — ${ev.tipo.replace('followup', 'retorno').replace('demonstracao', 'demo')}: ${ev.titulo}${deal}${opp}`;
     })
     .join('\n');
 }
@@ -266,7 +292,8 @@ function buildTodayAgendaLines(events: AgendaEvent[]): string {
       const hora = parts[1]?.trim() ?? '?';
       const deal = ev.dealNome ?? 'Compromisso avulso';
       const tipo = ev.tipo.replace('followup', 'retorno').replace('demonstracao', 'demo');
-      return `• ${hora} | ${deal} — ${tipo}: ${ev.titulo}`;
+      const opp = ev.opportunityId ? ` [id:${ev.opportunityId}]` : '';
+      return `• appt=${ev.id} | ${hora} | ${deal}${opp} — ${tipo}: ${ev.titulo}`;
     })
     .join('\n');
 }
@@ -928,8 +955,38 @@ ${buildPerdasAnswerTemplate()}`;
     return `${base}
 ${buildMetaAnswerTemplate(goalsProgress)}`;
   }
+  if (chipFocus === 'agenda') {
+    return `${base}
+${buildAgendaAnswerTemplate()}`;
+  }
 
   return base;
+}
+
+function buildAgendaAnswerTemplate(): string {
+  return `
+FORMATO OBRIGATÓRIO — responda EXATAMENTE nesta estrutura (copie os títulos):
+
+📅 ORGANIZAR A SEMANA
+
+🔴 ATRASADOS / CONCLUIR
+1. **NOME** [id:<uuid>]
+appt=<uuid> · tipo · data atrasada
+→ Marcar feito OU remarcar com nova data concreta
+
+🟡 AGENDAR (sem compromisso futuro)
+1. **NOME** [id:<uuid>]
+Etapa · Classificação · dias parado
+→ Tipo de compromisso + objetivo + dia/hora nesta semana
+
+🟢 PRIORIDADE DE RECEITA
+1–3 negócios de FECHAR/RISCO com o próximo compromisso já definido acima
+
+Regras:
+• Use appt=<uuid> e [id:<uuid>] só do contexto
+• Cada item precisa de verbo + canal + prazo
+• Emita o bloco \`\`\`rm-actions\`\`\` no final com schedule/reschedule/complete
+• PROIBIDO "|" nas frases; PROIBIDO inventar compromissos sem id`;
 }
 
 function buildPromptHeader(health: HealthScore, stageConfig: FunnelStageConfig[]): string {
@@ -949,6 +1006,7 @@ export function buildSystemPrompt(
   compromissosAtrasados = 0,
   chipFocus: ChipFocus = null,
   goalsProgress: RevenueGoalsProgress | null = null,
+  overdueEvents: AgendaEvent[] = [],
 ) {
   const fecharNomes = classif.fechar.map((c) => c.nome).join(', ') || 'Nenhum';
   const riscoNomes = classif.risco.map((c) => c.nome).join(', ') || 'Nenhum';
@@ -972,9 +1030,18 @@ ${formatGoalsForPrompt(goalsProgress)}
 `
     : '';
 
+  const overdueSection = overdueEvents.length > 0
+    ? `
+═══════════════════════════════
+COMPROMISSOS ATRASADOS (não cumpridos)
+═══════════════════════════════
+${buildOverdueAgendaLines(overdueEvents)}`
+    : '';
+
   return `${buildPromptBase(health, stageConfig)}
 
 ${buildChatAnswerRules(chipFocus, goalsProgress)}
+${buildActionCardsPromptSection()}
 
 ═══════════════════════════════
 RESUMO DO FUNIL DE VENDAS
@@ -1004,6 +1071,7 @@ ${dealsSection}
 NEGÓCIOS PARADOS (>7 dias sem atividade)
 ═══════════════════════════════
 ${paradosSection}
+${overdueSection}
 ${agendaEvents.length > 0 ? `
 ═══════════════════════════════
 AGENDA — PRÓXIMOS 7 DIAS
@@ -1023,6 +1091,7 @@ export function buildBriefingPrompt(
   agendaEvents: AgendaEvent[] = [],
   compromissosAtrasados = 0,
   goalsProgress: RevenueGoalsProgress | null = null,
+  overdueEvents: AgendaEvent[] = [],
 ) {
   const classifDetalhado = {
     fecharAgora: classif.fechar.map((c) => ({ id: c.id, nome: c.nome, etapa: c.etapa, tier: c.tier, valor: c.valor, nota: c.nota })),
@@ -1053,7 +1122,16 @@ ${formatGoalsForPrompt(goalsProgress)}
 `
     : '';
 
+  const overdueSection = overdueEvents.length > 0
+    ? `
+═══════════════════════════════
+COMPROMISSOS ATRASADOS (não cumpridos)
+═══════════════════════════════
+${buildOverdueAgendaLines(overdueEvents)}`
+    : '';
+
   return `${buildPromptHeader(health, stageConfig)}
+${buildActionCardsPromptSection()}
 
 ═══════════════════════════════
 CLASSIFICAÇÃO DOS NEGÓCIOS
@@ -1086,6 +1164,7 @@ ${dealsCompact}
 NEGÓCIOS PARADOS (>7 dias)
 ═══════════════════════════════
 ${paradosCompact}
+${overdueSection}
 ${agendaEvents.length > 0 ? `
 ═══════════════════════════════
 AGENDA DE HOJE (Brasília)
@@ -1127,7 +1206,9 @@ Produza o briefing inicial seguindo EXATAMENTE a estrutura abaixo. Sem saudaçã
 (Omita se RESUMO CADASTRO = OK. Máx. 2 bullets: o que falta cadastrar e quais 2–3 negócios priorizar — não liste 16 nomes.)
 
 🎯 AÇÕES IMEDIATAS
-(3 a 5 bullets — uma ação por linha, verbo imperativo, empresa real e prazo. Ex.: "• Agendar reunião com MERIDIAN até sexta-feira". PROIBIDO juntar ações com ponto e vírgula.)`;
+(3 a 5 bullets — uma ação por linha, verbo imperativo, empresa real e prazo. Ex.: "• Agendar reunião com MERIDIAN até sexta-feira". PROIBIDO juntar ações com ponto e vírgula.)
+
+Ao final, se houver ações de agenda concretas (agendar / remarcar / marcar feito), emita o bloco \`\`\`rm-actions\`\`\` com ids reais do contexto.`;
 }
 
 // ── Challenge Prompt ─────────────────────────────────────────────────────────

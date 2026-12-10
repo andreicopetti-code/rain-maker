@@ -28,6 +28,18 @@ import {
 
 import { suggestChallengeDeadlineLabel } from '@/lib/ceo/challenge';
 import { buildDealLinks, groundAiResponse, type DealLink } from '@/lib/ceo/deal-links';
+import {
+  parseCeoActions,
+  type ProposedCeoAction,
+} from '@/lib/ceo/action-cards';
+import { APPOINTMENT_TIPOS, type AppointmentTipo } from '@/components/board/types';
+import {
+  createCalendarEvent,
+  toggleCalendarEventDone,
+  updateCalendarEvent,
+} from '@/app/agenda/actions';
+import { normalizeScheduledAt } from '@/lib/appointments/datetime';
+import { revalidatePath } from 'next/cache';
 
 export type ChatMessage = { role: 'user' | 'assistant' | 'system'; content: string };
 
@@ -39,11 +51,16 @@ export type AiProvider = 'deepseek' | 'groq';
 export type AskResult =
   | {
       content: string;
+      actions?: ProposedCeoAction[];
       usage?: { prompt_tokens: number; completion_tokens: number };
       aiUsed: number;
       aiLimit: number;
     }
   | { error: string };
+
+export type ConfirmCeoActionResult =
+  | { ok: true }
+  | { ok: false; error: string };
 
 type AiConsumeResult = {
   allowed: boolean;
@@ -270,7 +287,7 @@ async function loadCeoData() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as unknown as any;
 
-  const [apptFutureRes, agendaRes, overdueRes] = await Promise.all([
+  const [apptFutureRes, agendaRes, overdueRes, overdueCountRes] = await Promise.all([
     oppIds.length
       ? sb.from('appointments')
           .select('opportunity_id, scheduled_at, tipo')
@@ -282,7 +299,7 @@ async function loadCeoData() {
 
     // Agenda próximos 7 dias — all appointments (standalone + linked), with deal info
     sb.from('appointments')
-      .select('title, tipo, scheduled_at, opportunity_id, opportunities(title, stage)')
+      .select('id, title, tipo, scheduled_at, opportunity_id, opportunities(title, stage)')
       .eq('organization_id', orgId)
       .eq('done', false)
       .gte('scheduled_at', now.toISOString())
@@ -290,7 +307,15 @@ async function loadCeoData() {
       .order('scheduled_at', { ascending: true })
       .limit(20),
 
-    // Overdue appointments count
+    // Overdue appointments (details for action cards)
+    sb.from('appointments')
+      .select('id, title, tipo, scheduled_at, opportunity_id, opportunities(title, stage)')
+      .eq('organization_id', orgId)
+      .eq('done', false)
+      .lt('scheduled_at', now.toISOString())
+      .order('scheduled_at', { ascending: true })
+      .limit(20),
+
     sb.from('appointments')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
@@ -308,15 +333,22 @@ async function loadCeoData() {
 
   // Build agenda events
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const agendaEvents: AgendaEvent[] = ((agendaRes.data ?? []) as Array<Record<string, any>>).map((a) => ({
-    titulo:    a.title ?? '(sem título)',
-    tipo:      a.tipo ?? 'compromisso',
+  const mapApptRow = (a: Record<string, any>): AgendaEvent => ({
+    id: a.id as string,
+    titulo: a.title ?? '(sem título)',
+    tipo: a.tipo ?? 'compromisso',
     scheduledAt: a.scheduled_at,
-    dealNome:  a.opportunities?.title ?? null,
+    dealNome: a.opportunities?.title ?? null,
     dealEtapa: a.opportunities?.stage ?? null,
-  }));
+    opportunityId: (a.opportunity_id as string | null) ?? null,
+  });
 
-  const compromissosAtrasados: number = (overdueRes as { count?: number }).count ?? 0;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const agendaEvents: AgendaEvent[] = ((agendaRes.data ?? []) as Array<Record<string, any>>).map(mapApptRow);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const overdueEvents: AgendaEvent[] = ((overdueRes.data ?? []) as Array<Record<string, any>>).map(mapApptRow);
+  const compromissosAtrasados: number =
+    (overdueCountRes as { count?: number }).count ?? overdueEvents.length;
 
   const funnelRow = (funnelRows as Array<{ id: string; stages?: string[]; stage_config?: unknown }> | null)?.[0];
   const stageConfig: FunnelStageConfig[] = funnelRow
@@ -374,6 +406,7 @@ async function loadCeoData() {
     aiLimit,
     ceoBrainEnabled: planCtx.limits.ceo_brain_enabled,
     agendaEvents,
+    overdueEvents,
     compromissosAtrasados,
     goalsProgress,
   };
@@ -424,6 +457,7 @@ export async function askCeo(
       stageConfig,
       ceoBrainEnabled,
       agendaEvents,
+      overdueEvents,
       compromissosAtrasados,
       goalsProgress,
     } = await loadCeoData();
@@ -446,10 +480,10 @@ export async function askCeo(
 
     const systemContent =
       mode === 'briefing'
-        ? buildBriefingPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, goalsProgress)
+        ? buildBriefingPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, goalsProgress, overdueEvents)
         : mode === 'challenge'
           ? buildChallengePrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, deadlineLabel)
-          : buildSystemPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, chipFocus, goalsProgress);
+          : buildSystemPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, chipFocus, goalsProgress, overdueEvents);
 
     const chatHistory = mode === 'chat' ? trimChatHistory(history) : history;
 
@@ -501,7 +535,14 @@ export async function askCeo(
     if (!rawContent) {
       return { error: toUserFacingAiError('empty_content') };
     }
-    const content = groundAiResponse(rawContent, buildDealLinks(opps));
+    const grounded = groundAiResponse(rawContent, buildDealLinks(opps));
+    const dealIds = new Set(opps.map((o) => o.id.toLowerCase()));
+    const appointmentIds = new Set(
+      [...agendaEvents, ...overdueEvents].map((e) => e.id.toLowerCase()),
+    );
+    const parsed = parseCeoActions(grounded, { dealIds, appointmentIds });
+    const content = parsed.content;
+    const actions = mode === 'challenge' ? [] : parsed.actions;
     const usage = data.usage as { prompt_tokens: number; completion_tokens: number } | undefined;
     const usedModel =
       (typeof data.model === 'string' && data.model) || model;
@@ -519,6 +560,7 @@ export async function askCeo(
 
     return {
       content,
+      actions: actions.length > 0 ? actions : undefined,
       usage,
       aiUsed: quota.used,
       aiLimit: quota.limit,
@@ -526,5 +568,91 @@ export async function askCeo(
   } catch (err) {
     const raw = err instanceof Error ? err.message : 'Erro desconhecido';
     return { error: toUserFacingAiError(raw) };
+  }
+}
+
+const TIPO_OK = new Set(APPOINTMENT_TIPOS.map((t) => t.id));
+
+function isValidTipo(value: unknown): value is AppointmentTipo {
+  return typeof value === 'string' && TIPO_OK.has(value as AppointmentTipo);
+}
+
+/** Executa uma ação de agenda proposta pela IA — só após confirmação humana na UI. */
+export async function confirmCeoAgendaAction(
+  action: ProposedCeoAction,
+): Promise<ConfirmCeoActionResult> {
+  try {
+    const { supabase, user, org } = await getSessionContext();
+    if (!user || !org) return { ok: false, error: 'Sessão expirada. Faça login novamente.' };
+    const orgId = org.organization_id;
+
+    if (action.kind === 'schedule') {
+      if (!action.opportunityId || !action.title?.trim() || !action.scheduledAt) {
+        return { ok: false, error: 'Dados incompletos para agendar.' };
+      }
+      if (!isValidTipo(action.tipo)) {
+        return { ok: false, error: 'Tipo de compromisso inválido.' };
+      }
+
+      const { data: opp } = await supabase
+        .from('opportunities')
+        .select('id')
+        .eq('id', action.opportunityId)
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+        .maybeSingle();
+      if (!opp) return { ok: false, error: 'Negócio não encontrado na sua organização.' };
+
+      await createCalendarEvent({
+        tipo: action.tipo,
+        title: action.title.trim(),
+        scheduled_at: normalizeScheduledAt(action.scheduledAt),
+        note: action.note?.trim() || undefined,
+        opportunity_id: action.opportunityId,
+      });
+      revalidatePath('/ceo');
+      revalidatePath('/funil');
+      revalidatePath('/agenda');
+      return { ok: true };
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: appt } = await (supabase as any)
+      .from('appointments')
+      .select('id, tipo, title, scheduled_at, opportunity_id, location, note')
+      .eq('id', action.appointmentId)
+      .eq('organization_id', orgId)
+      .maybeSingle();
+
+    if (!appt) return { ok: false, error: 'Compromisso não encontrado.' };
+
+    if (action.kind === 'complete') {
+      await toggleCalendarEventDone(action.appointmentId, true);
+      revalidatePath('/ceo');
+      revalidatePath('/funil');
+      revalidatePath('/agenda');
+      return { ok: true };
+    }
+
+    if (!action.scheduledAt) {
+      return { ok: false, error: 'Informe a nova data/hora.' };
+    }
+    const tipo = isValidTipo(action.tipo) ? action.tipo : (appt.tipo as AppointmentTipo);
+    await updateCalendarEvent(action.appointmentId, {
+      tipo,
+      title: (action.title?.trim() || appt.title || 'Compromisso').trim(),
+      scheduled_at: normalizeScheduledAt(action.scheduledAt),
+      location: appt.location ?? undefined,
+      note: action.note?.trim() || appt.note || undefined,
+      opportunity_id: appt.opportunity_id ?? null,
+    });
+    revalidatePath('/ceo');
+    revalidatePath('/funil');
+    revalidatePath('/agenda');
+    return { ok: true };
+  } catch (err) {
+    const raw = err instanceof Error ? err.message : 'Erro ao aplicar ação';
+    console.error('[ceo] confirmCeoAgendaAction failed:', raw);
+    return { ok: false, error: 'Não foi possível aplicar a ação. Tente novamente.' };
   }
 }
