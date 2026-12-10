@@ -1,211 +1,491 @@
 'use client';
 
-import { useState, useTransition } from 'react';
-import { confirmCeoAgendaAction } from '@/app/ceo/actions';
+import { useState } from 'react';
+import Link from 'next/link';
+import { confirmCeoAction } from '@/app/ceo/actions';
 import {
-  ceoActionKindHint,
-  ceoActionLabel,
-  formatTipoLabel,
+  buildEmailComposeHref,
+  buildWhatsAppUrl,
   type ProposedCeoAction,
 } from '@/lib/ceo/action-cards';
-import {
-  scheduledAtToDate,
-  scheduledAtToTime,
-  buildScheduledAt,
-  formatApptCompact,
-} from '@/lib/appointments/datetime';
 import { APPOINTMENT_TIPOS, type AppointmentTipo } from '@/components/board/types';
+import { APP_TIMEZONE } from '@/lib/appointments/datetime';
+import { stageLabel, type FunnelStageConfig } from '@/lib/funnel/stage-config';
+import { isLostStage } from '@/lib/ceo/stage-utils';
 
-type CardState = 'idle' | 'done' | 'error' | 'dismissed';
+type CardStatus = 'idle' | 'saving' | 'done' | 'dismissed' | 'error';
 
-function toLocalInputs(iso: string): { date: string; time: string } {
-  try {
-    return { date: scheduledAtToDate(iso), time: scheduledAtToTime(iso) };
-  } catch {
-    const fallback = new Date();
-    const date = fallback.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
-    return { date, time: '10:00' };
+function toDateInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString('en-CA', { timeZone: APP_TIMEZONE });
+}
+
+function toTimeInputValue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '10:00';
+  return d.toLocaleTimeString('pt-BR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: APP_TIMEZONE,
+  });
+}
+
+function getActionMeta(action: ProposedCeoAction): {
+  domain: string;
+  domainCls: 'agenda' | 'funil' | 'whatsapp' | 'email';
+  title: string;
+  confirmLabel: string;
+} {
+  switch (action.kind) {
+    case 'schedule_appointment':
+      return { domain: 'Agenda', domainCls: 'agenda', title: 'Agendar compromisso', confirmLabel: 'Confirmar agendamento' };
+    case 'reschedule_appointment':
+      return { domain: 'Agenda', domainCls: 'agenda', title: 'Remarcar compromisso', confirmLabel: 'Confirmar remarcação' };
+    case 'complete_appointment':
+      return { domain: 'Agenda', domainCls: 'agenda', title: 'Concluir compromisso', confirmLabel: 'Marcar como concluído' };
+    case 'update_deal_value':
+      return { domain: 'Funil', domainCls: 'funil', title: 'Atualizar valor do negócio', confirmLabel: 'Salvar valor' };
+    case 'move_deal_stage':
+      return { domain: 'Funil', domainCls: 'funil', title: 'Mover etapa no funil', confirmLabel: 'Mover etapa' };
+    case 'add_deal_note':
+      return { domain: 'Funil', domainCls: 'funil', title: 'Salvar pauta / nota', confirmLabel: 'Salvar no negócio' };
+    case 'draft_message':
+      return action.channel === 'whatsapp'
+        ? { domain: 'WhatsApp', domainCls: 'whatsapp', title: 'Rascunho de WhatsApp', confirmLabel: '' }
+        : { domain: 'E-mail', domainCls: 'email', title: 'Rascunho de e-mail', confirmLabel: '' };
   }
 }
 
-function ActionCard({
+function SingleActionCard({
   action,
+  stageConfig,
   onOpenDeal,
 }: {
   action: ProposedCeoAction;
+  stageConfig: FunnelStageConfig[];
   onOpenDeal?: (id: string) => void;
 }) {
-  const [state, setState] = useState<CardState>('idle');
-  const [error, setError] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const [status, setStatus] = useState<CardStatus>('idle');
+  const [feedback, setFeedback] = useState<string>('');
+  const [copied, setCopied] = useState(false);
 
-  const initialIso =
-    action.kind === 'complete'
-      ? null
-      : action.scheduledAt;
-  const initial = initialIso ? toLocalInputs(initialIso) : toLocalInputs(new Date().toISOString());
-  const [date, setDate] = useState(initial.date);
-  const [time, setTime] = useState(initial.time);
+  // Schedule / Reschedule state
+  const initialScheduledAt =
+    action.kind === 'schedule_appointment' || action.kind === 'reschedule_appointment'
+      ? action.scheduledAt
+      : '';
   const [tipo, setTipo] = useState<AppointmentTipo>(
-    action.kind === 'schedule'
+    action.kind === 'schedule_appointment' || action.kind === 'reschedule_appointment'
       ? action.tipo
-      : action.kind === 'reschedule' && action.tipo
-        ? action.tipo
-        : 'ligacao',
+      : 'followup',
   );
-  const [title, setTitle] = useState(
-    action.kind === 'schedule'
+  const [apptTitle, setApptTitle] = useState<string>(
+    action.kind === 'schedule_appointment' || action.kind === 'reschedule_appointment'
       ? action.title
-      : action.title ?? 'Compromisso',
+      : '',
+  );
+  const [datePart, setDatePart] = useState<string>(
+    initialScheduledAt ? toDateInputValue(initialScheduledAt) : '',
+  );
+  const [timePart, setTimePart] = useState<string>(
+    initialScheduledAt ? toTimeInputValue(initialScheduledAt) : '10:00',
   );
 
-  const dealName = action.dealName?.trim() || null;
-  const opportunityId =
-    action.kind === 'schedule'
-      ? action.opportunityId
-      : action.opportunityId ?? null;
+  // Deal value state
+  const [valueInput, setValueInput] = useState<string>(
+    action.kind === 'update_deal_value' && action.value != null ? String(action.value) : '',
+  );
+  const [valueDeferred, setValueDeferred] = useState<boolean>(
+    action.kind === 'update_deal_value' ? action.valueDeferred : false,
+  );
 
-  function apply() {
-    if (state === 'done' || isPending) return;
-    setError(null);
+  // Move stage state
+  const [targetStage, setTargetStage] = useState<string>(
+    action.kind === 'move_deal_stage' ? action.targetStage : '',
+  );
+  const [lostReason, setLostReason] = useState<string>(
+    action.kind === 'move_deal_stage' ? action.lostReason ?? '' : '',
+  );
 
-    startTransition(async () => {
-      let payload: ProposedCeoAction = action;
+  // Note state
+  const [noteText, setNoteText] = useState<string>(
+    action.kind === 'add_deal_note' ? action.note : '',
+  );
 
-      if (action.kind === 'schedule') {
-        payload = {
-          ...action,
-          tipo,
-          title: title.trim() || action.title,
-          scheduledAt: buildScheduledAt(date, time),
-        };
-      } else if (action.kind === 'reschedule') {
-        payload = {
-          ...action,
-          tipo,
-          title: title.trim() || action.title,
-          scheduledAt: buildScheduledAt(date, time),
-        };
-      }
+  // Draft message state
+  const [msgSubject, setMsgSubject] = useState<string>(
+    action.kind === 'draft_message' ? action.subject ?? '' : '',
+  );
+  const [msgBody, setMsgBody] = useState<string>(
+    action.kind === 'draft_message' ? action.body : '',
+  );
 
-      const result = await confirmCeoAgendaAction(payload);
-      if (!result.ok) {
-        setState('error');
-        setError(result.error);
+  if (status === 'dismissed') return null;
+
+  const meta = getActionMeta(action);
+  const dealId =
+    'opportunityId' in action && action.opportunityId ? action.opportunityId : null;
+  const dealName =
+    'dealName' in action && action.dealName ? action.dealName : null;
+
+  const visibleStages = stageConfig.filter((s) => !s.hidden);
+  const movingToLost =
+    action.kind === 'move_deal_stage' && isLostStage(targetStage, stageConfig);
+
+  async function handleConfirm() {
+    setStatus('saving');
+    setFeedback('');
+
+    let payload: ProposedCeoAction = action;
+
+    if (action.kind === 'schedule_appointment') {
+      if (!datePart || !timePart || !apptTitle.trim()) {
+        setStatus('error');
+        setFeedback('Preencha título, data e hora antes de confirmar.');
         return;
       }
-      setState('done');
-    });
+      payload = {
+        ...action,
+        tipo,
+        title: apptTitle.trim(),
+        scheduledAt: `${datePart}T${timePart}`,
+      };
+    } else if (action.kind === 'reschedule_appointment') {
+      if (!datePart || !timePart) {
+        setStatus('error');
+        setFeedback('Informe a nova data e hora.');
+        return;
+      }
+      payload = {
+        ...action,
+        tipo,
+        title: apptTitle.trim() || action.title,
+        scheduledAt: `${datePart}T${timePart}`,
+      };
+    } else if (action.kind === 'update_deal_value') {
+      const normalized = Number(valueInput.replace(/[^\d.,]/g, '').replace(',', '.'));
+      if (!valueDeferred && (!Number.isFinite(normalized) || normalized <= 0)) {
+        setStatus('error');
+        setFeedback('Informe um valor em R$ maior que zero ou marque pós-fechamento.');
+        return;
+      }
+      payload = {
+        ...action,
+        value: valueDeferred ? null : Math.round(normalized * 100) / 100,
+        valueDeferred,
+      };
+    } else if (action.kind === 'move_deal_stage') {
+      if (movingToLost && !lostReason.trim()) {
+        setStatus('error');
+        setFeedback('Informe o motivo da perda antes de mover para Perdido.');
+        return;
+      }
+      payload = {
+        ...action,
+        targetStage,
+        lostReason: movingToLost ? lostReason.trim() : null,
+      };
+    } else if (action.kind === 'add_deal_note') {
+      if (!noteText.trim()) {
+        setStatus('error');
+        setFeedback('Escreva o conteúdo da nota antes de salvar.');
+        return;
+      }
+      payload = { ...action, note: noteText.trim() };
+    }
+
+    const res = await confirmCeoAction(payload);
+    if (res.ok) {
+      setStatus('done');
+      setFeedback(res.summary);
+    } else {
+      setStatus('error');
+      setFeedback(res.error);
+    }
   }
 
-  if (state === 'dismissed') return null;
+  async function handleCopyMessage() {
+    const fullText =
+      action.kind === 'draft_message' && action.channel === 'email' && msgSubject.trim()
+        ? `Assunto: ${msgSubject.trim()}\n\n${msgBody}`
+        : msgBody;
+    try {
+      await navigator.clipboard.writeText(fullText);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setFeedback('Não foi possível copiar automaticamente.');
+    }
+  }
 
-  const kindClass =
-    action.kind === 'schedule'
-      ? 'schedule'
-      : action.kind === 'reschedule'
-        ? 'reschedule'
-        : 'complete';
+  const whatsAppUrl =
+    action.kind === 'draft_message' && action.channel === 'whatsapp'
+      ? buildWhatsAppUrl(action.recipientPhone, msgBody)
+      : null;
+
+  const emailComposeHref =
+    action.kind === 'draft_message' && action.channel === 'email'
+      ? buildEmailComposeHref({
+          to: action.recipientEmail,
+          subject: msgSubject,
+          body: msgBody,
+          opportunityId: action.opportunityId,
+        })
+      : null;
 
   return (
-    <div className={`ceo-action-card ceo-action-card--${kindClass}${state === 'done' ? ' ceo-action-card--done' : ''}`}>
-      <div className="ceo-action-card-head">
-        <span className="ceo-action-card-kind">{ceoActionLabel(action.kind)}</span>
-        <span className="ceo-action-card-hint">{ceoActionKindHint(action.kind)}</span>
+    <div className={`ceo-act-card ceo-act-card--${status}`}>
+      <div className="ceo-act-card-head">
+        <span className={`ceo-act-domain ceo-act-domain--${meta.domainCls}`}>
+          {meta.domain}
+        </span>
+        <span className="ceo-act-title">{meta.title}</span>
+        {dealName && <span className="ceo-act-deal">{dealName}</span>}
       </div>
 
-      <div className="ceo-action-card-title">
-        {dealName ? <strong>{dealName}</strong> : <strong>{title || 'Compromisso'}</strong>}
-        {dealName && title ? <span className="ceo-action-card-sub"> · {title}</span> : null}
-      </div>
+      {action.reason && <div className="ceo-act-reason">{action.reason}</div>}
 
-      {action.kind === 'complete' ? (
-        <p className="ceo-action-card-meta">
-          Confirma concluir este compromisso
-          {action.title ? ` (“${action.title}”)` : ''}?
-        </p>
-      ) : (
-        <div className="ceo-action-card-fields">
-          <label className="ceo-action-field">
-            <span>Tipo</span>
-            <select
-              value={tipo}
-              onChange={(e) => setTipo(e.target.value as AppointmentTipo)}
-              disabled={isPending || state === 'done'}
-            >
-              {APPOINTMENT_TIPOS.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
-            </select>
-          </label>
-          <label className="ceo-action-field ceo-action-field--grow">
-            <span>Título</span>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              disabled={isPending || state === 'done'}
-            />
-          </label>
-          <label className="ceo-action-field">
-            <span>Data</span>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              disabled={isPending || state === 'done'}
-            />
-          </label>
-          <label className="ceo-action-field">
-            <span>Hora</span>
-            <input
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              disabled={isPending || state === 'done'}
-            />
-          </label>
+      {/* Schedule / Reschedule */}
+      {(action.kind === 'schedule_appointment' || action.kind === 'reschedule_appointment') &&
+        status !== 'done' && (
+          <div className="ceo-act-fields">
+            <div className="ceo-act-row">
+              <select
+                className="ceo-act-input ceo-act-input--tipo"
+                value={tipo}
+                onChange={(e) => setTipo(e.target.value as AppointmentTipo)}
+                disabled={status === 'saving'}
+                aria-label="Tipo de compromisso"
+              >
+                {APPOINTMENT_TIPOS.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                className="ceo-act-input ceo-act-input--title"
+                value={apptTitle}
+                onChange={(e) => setApptTitle(e.target.value)}
+                disabled={status === 'saving'}
+                placeholder="Título do compromisso"
+              />
+            </div>
+            <div className="ceo-act-row">
+              <input
+                type="date"
+                className="ceo-act-input"
+                value={datePart}
+                onChange={(e) => setDatePart(e.target.value)}
+                disabled={status === 'saving'}
+                aria-label="Data"
+              />
+              <input
+                type="time"
+                className="ceo-act-input"
+                value={timePart}
+                onChange={(e) => setTimePart(e.target.value)}
+                disabled={status === 'saving'}
+                aria-label="Hora"
+              />
+            </div>
+          </div>
+        )}
+
+      {/* Complete appointment */}
+      {action.kind === 'complete_appointment' && status !== 'done' && (
+        <div className="ceo-act-summary">
+          <strong>{action.title}</strong>
         </div>
       )}
 
-      {action.kind !== 'complete' && (
-        <p className="ceo-action-card-preview">
-          {formatTipoLabel(tipo)} · {formatApptCompact(buildScheduledAt(date, time))}
-        </p>
+      {/* Update deal value */}
+      {action.kind === 'update_deal_value' && status !== 'done' && (
+        <div className="ceo-act-fields">
+          <div className="ceo-act-row">
+            <input
+              type="text"
+              inputMode="decimal"
+              className="ceo-act-input ceo-act-input--money"
+              value={valueInput}
+              onChange={(e) => setValueInput(e.target.value)}
+              disabled={status === 'saving' || valueDeferred}
+              placeholder="Valor em R$ (ex: 15000)"
+              aria-label="Valor em reais"
+            />
+            <label className="ceo-act-checkbox">
+              <input
+                type="checkbox"
+                checked={valueDeferred}
+                onChange={(e) => setValueDeferred(e.target.checked)}
+                disabled={status === 'saving'}
+              />
+              <span>Valor só após fechamento</span>
+            </label>
+          </div>
+        </div>
       )}
 
-      {error && <p className="ceo-action-card-error">{error}</p>}
+      {/* Move deal stage */}
+      {action.kind === 'move_deal_stage' && status !== 'done' && (
+        <div className="ceo-act-fields">
+          <div className="ceo-act-row">
+            <span className="ceo-act-stage-from">
+              {stageLabel(stageConfig, action.currentStage)}
+            </span>
+            <span className="ceo-act-arrow" aria-hidden="true">→</span>
+            <select
+              className="ceo-act-input ceo-act-input--stage"
+              value={targetStage}
+              onChange={(e) => setTargetStage(e.target.value)}
+              disabled={status === 'saving'}
+              aria-label="Nova etapa"
+            >
+              {visibleStages.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          {movingToLost && (
+            <input
+              type="text"
+              className="ceo-act-input"
+              value={lostReason}
+              onChange={(e) => setLostReason(e.target.value)}
+              disabled={status === 'saving'}
+              placeholder="Motivo da perda (obrigatório)"
+              aria-label="Motivo da perda"
+            />
+          )}
+        </div>
+      )}
 
-      <div className="ceo-action-card-actions">
-        {state === 'done' ? (
-          <span className="ceo-action-card-ok">Aplicado na agenda</span>
-        ) : (
+      {/* Add deal note */}
+      {action.kind === 'add_deal_note' && status !== 'done' && (
+        <div className="ceo-act-fields">
+          <textarea
+            className="ceo-act-textarea"
+            rows={3}
+            value={noteText}
+            onChange={(e) => setNoteText(e.target.value)}
+            disabled={status === 'saving'}
+            placeholder="Nota ou pauta da reunião..."
+          />
+        </div>
+      )}
+
+      {/* Draft message (WhatsApp or E-mail) */}
+      {action.kind === 'draft_message' && (
+        <div className="ceo-act-fields">
+          {(action.recipientName || action.recipientEmail || action.recipientPhone) && (
+            <div className="ceo-act-recipient">
+              Para:{' '}
+              <strong>
+                {action.recipientName ||
+                  action.recipientEmail ||
+                  action.recipientPhone}
+              </strong>
+              {action.channel === 'email' && action.recipientEmail && (
+                <span> ({action.recipientEmail})</span>
+              )}
+              {action.channel === 'whatsapp' && action.recipientPhone && (
+                <span> ({action.recipientPhone})</span>
+              )}
+            </div>
+          )}
+          {action.channel === 'email' && (
+            <input
+              type="text"
+              className="ceo-act-input"
+              value={msgSubject}
+              onChange={(e) => setMsgSubject(e.target.value)}
+              placeholder="Assunto do e-mail"
+              aria-label="Assunto do e-mail"
+            />
+          )}
+          <textarea
+            className="ceo-act-textarea"
+            rows={4}
+            value={msgBody}
+            onChange={(e) => setMsgBody(e.target.value)}
+            aria-label="Texto da mensagem"
+          />
+        </div>
+      )}
+
+      {feedback && (
+        <div className={`ceo-act-feedback ceo-act-feedback--${status}`}>
+          {status === 'done' ? '✓ ' : ''}
+          {feedback}
+        </div>
+      )}
+
+      <div className="ceo-act-actions">
+        {action.kind === 'draft_message' ? (
           <>
+            {action.channel === 'whatsapp' && whatsAppUrl && (
+              <a
+                href={whatsAppUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ceo-act-btn ceo-act-btn--whatsapp"
+              >
+                Abrir no WhatsApp
+              </a>
+            )}
+            {action.channel === 'email' && emailComposeHref && (
+              <Link href={emailComposeHref} className="ceo-act-btn ceo-act-btn--confirm">
+                Abrir em E-mails
+              </Link>
+            )}
             <button
               type="button"
-              className="ceo-action-confirm"
-              onClick={apply}
-              disabled={isPending}
+              className="ceo-act-btn ceo-act-btn--secondary"
+              onClick={handleCopyMessage}
             >
-              {isPending ? 'Aplicando…' : `Confirmar · ${ceoActionLabel(action.kind)}`}
+              {copied ? 'Copiado!' : 'Copiar texto'}
             </button>
             <button
               type="button"
-              className="ceo-action-dismiss"
-              onClick={() => setState('dismissed')}
-              disabled={isPending}
+              className="ceo-act-btn ceo-act-btn--dismiss"
+              onClick={() => setStatus('dismissed')}
+            >
+              Dispensar
+            </button>
+          </>
+        ) : status !== 'done' ? (
+          <>
+            <button
+              type="button"
+              className="ceo-act-btn ceo-act-btn--confirm"
+              onClick={handleConfirm}
+              disabled={status === 'saving'}
+            >
+              {status === 'saving' ? 'Aplicando…' : meta.confirmLabel}
+            </button>
+            <button
+              type="button"
+              className="ceo-act-btn ceo-act-btn--dismiss"
+              onClick={() => setStatus('dismissed')}
+              disabled={status === 'saving'}
             >
               Ignorar
             </button>
           </>
-        )}
-        {opportunityId && onOpenDeal && (
+        ) : null}
+
+        {dealId && onOpenDeal && (
           <button
             type="button"
-            className="ceo-action-open-deal"
-            onClick={() => onOpenDeal(opportunityId)}
+            className="ceo-act-btn ceo-act-btn--link"
+            onClick={() => onOpenDeal(dealId)}
           >
-            Abrir negócio
+            Abrir negócio →
           </button>
         )}
       </div>
@@ -215,23 +495,38 @@ function ActionCard({
 
 export function CeoActionCards({
   actions,
+  stageConfig,
   onOpenDeal,
 }: {
   actions: ProposedCeoAction[];
+  stageConfig: FunnelStageConfig[];
   onOpenDeal?: (id: string) => void;
 }) {
-  if (!actions.length) return null;
+  if (!actions || actions.length === 0) return null;
 
   return (
-    <div className="ceo-action-cards" aria-label="Ações sugeridas pela IA">
-      <div className="ceo-action-cards-label">Ações sugeridas — confirme para aplicar</div>
-      {actions.map((action, i) => (
-        <ActionCard
-          key={`${action.kind}-${action.kind === 'schedule' ? action.opportunityId : action.appointmentId}-${i}`}
-          action={action}
-          onOpenDeal={onOpenDeal}
-        />
-      ))}
+    <div className="ceo-act-wrap">
+      <div className="ceo-act-wrap-header">
+        Ações sugeridas pela IA — revise antes de aplicar
+      </div>
+      <div className="ceo-act-list">
+        {actions.map((action, idx) => {
+          const targetId =
+            'appointmentId' in action
+              ? action.appointmentId
+              : 'opportunityId' in action
+                ? action.opportunityId
+                : '';
+          return (
+            <SingleActionCard
+              key={`${action.kind}-${targetId}-${idx}`}
+              action={action}
+              stageConfig={stageConfig}
+              onOpenDeal={onOpenDeal}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

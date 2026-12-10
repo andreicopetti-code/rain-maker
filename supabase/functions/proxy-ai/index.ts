@@ -9,7 +9,7 @@ const PROVIDERS: Record<
   groq: {
     url: 'https://api.groq.com/openai/v1/chat/completions',
     keyEnv: 'GROQ_API_KEY',
-    defaultModel: 'openai/gpt-oss-120b',
+    defaultModel: 'llama-3.3-70b-versatile',
   },
   deepseek: {
     url: 'https://api.deepseek.com/chat/completions',
@@ -17,6 +17,8 @@ const PROVIDERS: Record<
     defaultModel: 'deepseek-v4-flash',
   },
 }
+
+const REASONING_GROQ_RE = /(gpt-oss|qwq|deepseek-r1)/i
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -53,12 +55,18 @@ Deno.serve(async (req: Request) => {
       provider: bodyProvider,
       model: bodyModel,
       max_tokens: bodyMaxTokens,
+      response_format: bodyResponseFormat,
+      tools: bodyTools,
+      tool_choice: bodyToolChoice,
     } = body as {
       messages: { role: string; content: string }[]
       model?: string
       temperature?: number
       provider?: Provider
       max_tokens?: number
+      response_format?: Record<string, unknown>
+      tools?: unknown[]
+      tool_choice?: unknown
     }
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -80,23 +88,33 @@ Deno.serve(async (req: Request) => {
     }
 
     const model = bodyModel?.trim() || cfg.defaultModel
-
-    // DeepSeek V4 defaults to thinking mode. Thinking tokens count against max_tokens;
-    // without disabling it, content often comes back empty and the UI looks like a silent no-op.
-    // Groq gpt-oss also spends budget on reasoning — 1800 was often exhausted before content.
-    const defaultMax = provider === 'deepseek' ? 4096 : 4096
     const maxTokens =
-      typeof bodyMaxTokens === 'number' && bodyMaxTokens > 0
+      typeof bodyMaxTokens === 'number' && Number.isFinite(bodyMaxTokens) && bodyMaxTokens >= 256
         ? Math.min(Math.floor(bodyMaxTokens), 8192)
-        : defaultMax
+        : 4096
+
     const payload: Record<string, unknown> = {
       model,
       messages,
       max_tokens: maxTokens,
       temperature,
     }
+
+    // Disable hidden thinking tokens that previously starved max_tokens and truncated replies.
     if (provider === 'deepseek') {
       payload.thinking = { type: 'disabled' }
+    } else if (REASONING_GROQ_RE.test(model)) {
+      payload.reasoning_effort = 'low'
+    }
+
+    if (bodyResponseFormat && typeof bodyResponseFormat === 'object') {
+      payload.response_format = bodyResponseFormat
+    }
+    if (Array.isArray(bodyTools) && bodyTools.length > 0) {
+      payload.tools = bodyTools
+      if (bodyToolChoice !== undefined) {
+        payload.tool_choice = bodyToolChoice
+      }
     }
 
     const upstreamRes = await fetch(cfg.url, {
@@ -116,8 +134,6 @@ Deno.serve(async (req: Request) => {
         upstream.toLowerCase().includes('rate limit') ||
         upstream.toLowerCase().includes('tokens per minute') ||
         upstreamRes.status === 429
-      // Preserve upstream text (e.g. "try again in 2.5s") so askCeo can backoff-retry.
-      // Keep a stable rate_limit token for client detection when upstream is empty.
       const error = isRateLimit
         ? (upstream || 'rate_limit')
         : upstream || `upstream_error_${upstreamRes.status}`

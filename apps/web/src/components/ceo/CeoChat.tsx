@@ -4,10 +4,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransitio
 import { useRouter } from 'next/navigation';
 import '@/app/ceo/ceo.css';
 import { askCeo, type AiProvider, type ChatMessage, type CeoPageData } from '@/app/ceo/actions';
+import { CeoActionCards } from '@/components/ceo/CeoActionCards';
 import { APP_AI_AVATAR_LABEL } from '@/lib/brand';
-import type { ChipFocus } from '@/lib/ceo/context';
-import { resolveDealId as matchDealId, stripDealIdMarkers } from '@/lib/ceo/deal-links';
 import type { ProposedCeoAction } from '@/lib/ceo/action-cards';
+import type { ChipFocus } from '@/lib/ceo/context';
+import type { FunnelStageConfig } from '@/lib/funnel/stage-config';
+import { resolveDealId as matchDealId, stripDealIdMarkers } from '@/lib/ceo/deal-links';
 import {
   buildStoredChallenge,
   loadStoredChallenge,
@@ -15,7 +17,6 @@ import {
   type StoredChallenge,
   getChallengeBarSummary,
 } from '@/lib/ceo/challenge';
-import { CeoActionCards } from '@/components/ceo/CeoActionCards';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -68,10 +69,6 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
         prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um.',
       },
       {
-        id: 'agenda', label: 'Agenda', focus: 'agenda', variant: 'green',
-        prompt: 'Organize minha agenda desta semana: o que está atrasado e o que preciso agendar.',
-      }
-      {
         id: 'descartar', label: 'Descartar', focus: 'descartar', variant: 'muted', countKey: 'descartar',
         prompt: 'Quais negócios devo descartar da carteira agora? Justifique com dados concretos e diga como liberar o foco da equipe.',
       },
@@ -114,7 +111,6 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
 function ChipIcon({ id }: { id: string }) {
   const paths: Record<string, React.ReactNode> = {
     fechar:       <><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" fill="none"/><path d="M8 12l3 3 5-5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></>,
-    agenda:       <><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none"/><line x1="3" y1="10" x2="21" y2="10" stroke="currentColor" strokeWidth="1.5"/><line x1="8" y1="3" x2="8" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><line x1="16" y1="3" x2="16" y2="7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="12" cy="15" r="1.5" fill="currentColor"/></>,
     risco:        <><path d="M12 3L2 20h20L12 3z" stroke="currentColor" strokeWidth="1.5" fill="none" strokeLinejoin="round"/><line x1="12" y1="9" x2="12" y2="14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/><circle cx="12" cy="17" r="0.75" fill="currentColor"/></>,
     parados:      <><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.5" fill="none"/><polyline points="12 7 12 12 15 14" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" fill="none"/></>,
     descartar:    <><polyline points="3 6 5 6 21 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/><path d="M19 6l-1 14H6L5 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/><path d="M9 6V4h6v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" fill="none"/></>,
@@ -681,11 +677,13 @@ function MessageBubble({
   innerRef,
   resolveDealId,
   onOpenDeal,
+  stageConfig,
 }: {
   msg: Message;
   innerRef?: React.Ref<HTMLDivElement>;
   resolveDealId: DealResolver;
   onOpenDeal: (id: string) => void;
+  stageConfig: FunnelStageConfig[];
 }) {
   const isUser = msg.role === 'user';
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -712,17 +710,20 @@ function MessageBubble({
         {isUser ? 'Você' : APP_AI_AVATAR_LABEL}
       </div>
       <div className="ceo-msg-bubble" ref={bubbleRef}>
-        {isUser
-          ? msg.content
-          : (
-            <>
-              <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
-              {msg.actions && msg.actions.length > 0 && (
-                <CeoActionCards actions={msg.actions} onOpenDeal={onOpenDeal} />
-              )}
-            </>
-          )
-        }
+        {isUser ? (
+          msg.content
+        ) : (
+          <>
+            <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
+            {msg.actions && msg.actions.length > 0 && (
+              <CeoActionCards
+                actions={msg.actions}
+                stageConfig={stageConfig}
+                onOpenDeal={onOpenDeal}
+              />
+            )}
+          </>
+        )}
       </div>
     </div>
   );
@@ -834,12 +835,7 @@ export function CeoChat({ pageData }: Props) {
     content: string,
     actions?: ProposedCeoAction[],
   ) {
-    setMessages((prev) => [...prev, {
-      id: uid(),
-      role,
-      content,
-      ...(actions && actions.length > 0 ? { actions } : {}),
-    }]);
+    setMessages((prev) => [...prev, { id: uid(), role, content, actions }]);
   }
 
   function applyQuotaFromResult(result: { aiUsed: number; aiLimit: number }) {
@@ -854,18 +850,10 @@ export function CeoChat({ pageData }: Props) {
         const result = await askCeo([], 'briefing', null, aiProviderRef.current);
         if ('error' in result) {
           addMessage('assistant', result.error);
-        } else if (!result.content.trim() && !(result.actions && result.actions.length > 0)) {
-          addMessage(
-            'assistant',
-            'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
-          );
+        } else if (!result.content.trim()) {
+          addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage(
-            'assistant',
-            result.content.trim() ||
-              'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.',
-            result.actions,
-          );
+          addMessage('assistant', result.content, result.actions);
           applyQuotaFromResult(result);
         }
       } catch {
@@ -947,18 +935,10 @@ export function CeoChat({ pageData }: Props) {
         );
         if ('error' in result) {
           addMessage('assistant', result.error);
-        } else if (!result.content.trim() && !(result.actions && result.actions.length > 0)) {
-          addMessage(
-            'assistant',
-            'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
-          );
+        } else if (!result.content.trim()) {
+          addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage(
-            'assistant',
-            result.content.trim() ||
-              'Sugeri ações de agenda abaixo. Confirme cada card para aplicar — nada é gravado automaticamente.',
-            result.actions,
-          );
+          addMessage('assistant', result.content, result.actions);
           applyQuotaFromResult(result);
         }
       } catch {
@@ -979,6 +959,46 @@ export function CeoChat({ pageData }: Props) {
   }
 
   const isEmpty = messages.length === 0 && !isPending;
+
+  // Build up to 3 contextual proactive actions directly from live org pendencies
+  const proactiveItems: Array<{ label: string; sub: string; prompt: string; focus?: ChipFocus }> = [];
+  const ps = pageData.proactiveSummary;
+  if (ps.overdueCount > 0) {
+    proactiveItems.push({
+      label: `Resolver ${ps.overdueCount} atrasado${ps.overdueCount > 1 ? 's' : ''}`,
+      sub: 'Remarcar ou concluir compromissos vencidos na agenda',
+      prompt: 'Revise meus compromissos atrasados e sugira quais remarcar e quais concluir agora.',
+    });
+  }
+  if (ps.missingValueCount > 0) {
+    proactiveItems.push({
+      label: `${ps.missingValueCount} negócio${ps.missingValueCount > 1 ? 's' : ''} sem valor`,
+      sub: 'Qualificar ticket estimado ou marcar pós-fechamento',
+      prompt: 'Quais negócios ativos ainda estão sem valor definido? Me ajude a priorizar, definir valor ou marcar como pós-fechamento e preparar a abordagem.',
+    });
+  }
+  if (ps.withoutApptCount > 0 && proactiveItems.length < 3) {
+    proactiveItems.push({
+      label: `${ps.withoutApptCount} sem próximo passo`,
+      sub: 'Agendar follow-up para negócios ativos sem compromisso',
+      prompt: 'Quais negócios ativos estão sem compromisso futuro agendado? Sugira o melhor próximo passo e agendamento para os mais importantes.',
+    });
+  }
+  if (ps.discardCount > 0 && proactiveItems.length < 3) {
+    proactiveItems.push({
+      label: `Higienizar ${ps.discardCount} parado${ps.discardCount > 1 ? 's' : ''}`,
+      sub: 'Decidir quais mover para Perdido ou tentar última reativação',
+      prompt: 'Analise os negócios sugeridos para descarte: quais devo mover para Perdido (com motivo) e quais merecem uma última mensagem de reativação?',
+      focus: 'descartar',
+    });
+  }
+  if (ps.upcomingCount > 0 && proactiveItems.length < 3) {
+    proactiveItems.push({
+      label: `Preparar próximas reuniões (${ps.upcomingCount})`,
+      sub: 'Salvar pauta no negócio e rascunhar confirmação por WhatsApp ou e-mail',
+      prompt: 'Revise meus próximos compromissos dos próximos 7 dias, prepare a pauta de cada reunião prioritária e rascunhe mensagens de confirmação para enviar.',
+    });
+  }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -1012,6 +1032,27 @@ export function CeoChat({ pageData }: Props) {
               <div className="ceo-empty-text">
                 Escolha um atalho abaixo ou faça uma pergunta
               </div>
+              {proactiveItems.length > 0 && (
+                <div className="ceo-proactive-strip">
+                  <div className="ceo-proactive-title">
+                    Ações rápidas na sua carteira agora
+                  </div>
+                  <div className="ceo-proactive-grid">
+                    {proactiveItems.map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        className="ceo-proactive-btn"
+                        disabled={isPending || challengeLoading || quotaExceeded}
+                        onClick={() => sendMessage(item.prompt, item.focus ?? null)}
+                      >
+                        <span className="ceo-proactive-btn-label">{item.label}</span>
+                        <span className="ceo-proactive-btn-sub">{item.sub}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
           {messages.filter((m) => m.content.trim()).map((msg, i, visible) => {
@@ -1026,6 +1067,7 @@ export function CeoChat({ pageData }: Props) {
                 innerRef={isLastUser ? lastUserMsgRef : undefined}
                 resolveDealId={resolveDealId}
                 onOpenDeal={openDeal}
+                stageConfig={pageData.stageConfig}
               />
             );
           })}

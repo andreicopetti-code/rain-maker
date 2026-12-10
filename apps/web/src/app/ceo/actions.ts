@@ -1,10 +1,16 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
-import { parseStageConfig } from '@/lib/funnel/stage-config';
-import type { FunnelStageConfig } from '@/lib/funnel/stage-config';
+import {
+  parseStageConfig,
+  resolveStageId,
+  stageLabel,
+  type FunnelStageConfig,
+} from '@/lib/funnel/stage-config';
 import { getOrgPlanContext } from '@/lib/billing/org-plan-limits';
 import { getSessionContext } from '@/lib/org/session-context';
+import { assertCanModifyOpportunity } from '@/lib/org/deal-access';
 import {
   buildFunnelContext,
   buildDealsParados,
@@ -20,20 +26,25 @@ import {
   type DealClassification,
   type HealthScore,
 } from '@/lib/ceo/context';
+import { isActiveStage, isLostStage, isWonStage } from '@/lib/ceo/stage-utils';
+import { isMissingActionableValue } from '@/lib/funnel/value-deferred';
 import {
   computeRevenueGoalsFromOpps,
   type OrgRevenueGoals,
   type RevenueGoalsProgress,
 } from '@/lib/goals/revenue-goals';
-
 import { suggestChallengeDeadlineLabel } from '@/lib/ceo/challenge';
 import { buildDealLinks, groundAiResponse, type DealLink } from '@/lib/ceo/deal-links';
 import {
-  buildAgendaFallbackContent,
-  buildDeterministicAgendaActions,
-  isThinAgendaResponse,
-  mergeCeoActions,
-  parseCeoActions,
+  DEFAULT_DEEPSEEK_MODEL,
+  DEFAULT_GROQ_MODEL,
+  extractVisibleChoice,
+  looksLikeReasoningDump,
+  stitchContinuation,
+} from '@/lib/ceo/ai-response';
+import {
+  buildActionExtractorMessages,
+  parseStructuredActionsResponse,
   type ProposedCeoAction,
 } from '@/lib/ceo/action-cards';
 import { APPOINTMENT_TIPOS, type AppointmentTipo } from '@/components/board/types';
@@ -42,8 +53,7 @@ import {
   toggleCalendarEventDone,
   updateCalendarEvent,
 } from '@/app/agenda/actions';
-import { normalizeScheduledAt } from '@/lib/appointments/datetime';
-import { revalidatePath } from 'next/cache';
+import { APP_TIMEZONE, normalizeScheduledAt } from '@/lib/appointments/datetime';
 
 export type ChatMessage = { role: 'user' | 'assistant' | 'system'; content: string };
 
@@ -63,8 +73,16 @@ export type AskResult =
   | { error: string };
 
 export type ConfirmCeoActionResult =
-  | { ok: true }
+  | { ok: true; summary: string }
   | { ok: false; error: string };
+
+export type ProactiveSummary = {
+  overdueCount: number;
+  upcomingCount: number;
+  missingValueCount: number;
+  withoutApptCount: number;
+  discardCount: number;
+};
 
 type AiConsumeResult = {
   allowed: boolean;
@@ -148,13 +166,20 @@ function toUserFacingAiError(raw: string): string {
   return 'Não foi possível gerar a resposta agora. Tente novamente em instantes.';
 }
 
+type ProxyAiOptions = {
+  provider?: 'groq' | 'deepseek';
+  model?: string;
+  maxTokens?: number;
+  responseFormat?: Record<string, unknown>;
+};
+
 async function callProxyAi(
   functionUrl: string,
   token: string,
   messages: ChatMessage[],
   maxAttempts = 3,
   temperature = 0.4,
-  opts: { provider?: 'groq' | 'deepseek'; model?: string; maxTokens?: number } = {},
+  opts: ProxyAiOptions = {},
 ): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
   let lastRaw = '';
 
@@ -174,6 +199,7 @@ async function callProxyAi(
           provider: opts.provider,
           model: opts.model,
           max_tokens: opts.maxTokens ?? 4096,
+          ...(opts.responseFormat ? { response_format: opts.responseFormat } : {}),
         }),
       });
     } catch {
@@ -222,63 +248,14 @@ function trimChatHistory(history: ChatMessage[]): ChatMessage[] {
   });
 }
 
-/**
- * Visible answer only — never surface chain-of-thought / reasoning dumps
- * (gpt-oss often fills reasoning_content with English scratchpad).
- */
-function extractAiMessageContent(data: Record<string, unknown>): string {
-  const choices = data.choices as
-    | Array<{
-        message?: {
-          content?: string | null;
-          reasoning_content?: string | null;
-          reasoning?: string | null;
-        };
-        text?: string | null;
-      }>
-    | undefined;
-  const message = choices?.[0]?.message;
-  const primary = typeof message?.content === 'string' ? message.content.trim() : '';
-  if (primary) return primary;
-  const text = typeof choices?.[0]?.text === 'string' ? choices[0].text.trim() : '';
-  return text;
-}
-
-/** English CoT / scratchpad that must not reach the chat UI. */
-function looksLikeReasoningDump(text: string): boolean {
-  const t = text.trim();
-  if (!t) return true;
-  const lower = t.toLowerCase();
-  const cotSignals = [
-    'the user wants',
-    'i need to',
-    'let me',
-    'looking at',
-    'first,',
-    'so today is',
-    'chain of thought',
-    'step by step',
-    'i\'ll list',
-    'i will list',
-    'producing the',
-    'at least 2 businesses',
-    'rm-actions',
-  ];
-  const hits = cotSignals.filter((s) => lower.includes(s)).length;
-  if (hits >= 2) return true;
-  // Mostly English function words + almost no PT accents/structure
-  const ptMarks = (t.match(/[áàâãéêíóôõúç]|negócio|compromisso|atrasad|agendar|remarcar/gi) || []).length;
-  const enMarks = (t.match(/\b(the|and|with|from|that|this|have|need|looking|today|week)\b/gi) || []).length;
-  if (enMarks >= 8 && ptMarks <= 2) return true;
-  return false;
-}
-
 export type CeoPageData = {
   orgId: string;
   context: FunnelContext;
   classif: DealClassification;
   health: HealthScore;
   deals: DealLink[];
+  stageConfig: FunnelStageConfig[];
+  proactiveSummary: ProactiveSummary;
   planName: string;
   aiUsed: number;
   aiLimit: number;
@@ -320,7 +297,7 @@ async function loadCeoData() {
           .select(`
           id, title, stage, value, probability, description,
           custom_fields, updated_at, tags, expected_close_date, lost_reason,
-          contact:contacts(name, company, custom_fields)
+          contact:contacts(name, company, email, phone, custom_fields)
         `)
           .eq('funnel_id', funnelId)
           .is('deleted_at', null);
@@ -335,26 +312,27 @@ async function loadCeoData() {
   const rawOpps = (oppRows ?? []) as unknown as Array<Record<string, any>>;
   const oppIds: string[] = rawOpps.map((o) => o.id as string);
 
-  const now    = new Date();
+  const now = new Date();
   const plus7d = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-  // Fetch future appointments per deal (for next_appointment + tipo)
-  // and agenda events for the next 7 days + overdue count
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as unknown as any;
 
   const [apptFutureRes, agendaRes, overdueRes, overdueCountRes] = await Promise.all([
     oppIds.length
-      ? sb.from('appointments')
+      ? sb
+          .from('appointments')
           .select('opportunity_id, scheduled_at, tipo')
           .in('opportunity_id', oppIds)
           .eq('done', false)
           .gte('scheduled_at', now.toISOString())
           .order('scheduled_at', { ascending: true })
-      : Promise.resolve({ data: [] as Array<{ opportunity_id: string; scheduled_at: string; tipo: string }> }),
+      : Promise.resolve({
+          data: [] as Array<{ opportunity_id: string; scheduled_at: string; tipo: string }>,
+        }),
 
-    // Agenda próximos 7 dias — all appointments (standalone + linked), with deal info
-    sb.from('appointments')
+    sb
+      .from('appointments')
       .select('id, title, tipo, scheduled_at, opportunity_id, opportunities(title, stage)')
       .eq('organization_id', orgId)
       .eq('done', false)
@@ -363,8 +341,8 @@ async function loadCeoData() {
       .order('scheduled_at', { ascending: true })
       .limit(20),
 
-    // Overdue appointments (details for action cards)
-    sb.from('appointments')
+    sb
+      .from('appointments')
       .select('id, title, tipo, scheduled_at, opportunity_id, opportunities(title, stage)')
       .eq('organization_id', orgId)
       .eq('done', false)
@@ -372,22 +350,25 @@ async function loadCeoData() {
       .order('scheduled_at', { ascending: true })
       .limit(20),
 
-    sb.from('appointments')
+    sb
+      .from('appointments')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('done', false)
       .lt('scheduled_at', now.toISOString()),
   ]);
 
-  // Map next appointment per opportunity
   const nextApptMap = new Map<string, { scheduledAt: string; tipo: string }>();
-  for (const a of (apptFutureRes.data ?? []) as Array<{ opportunity_id: string; scheduled_at: string; tipo: string }>) {
+  for (const a of (apptFutureRes.data ?? []) as Array<{
+    opportunity_id: string;
+    scheduled_at: string;
+    tipo: string;
+  }>) {
     if (!nextApptMap.has(a.opportunity_id)) {
       nextApptMap.set(a.opportunity_id, { scheduledAt: a.scheduled_at, tipo: a.tipo });
     }
   }
 
-  // Build agenda events
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mapApptRow = (a: Record<string, any>): AgendaEvent => ({
     id: a.id as string,
@@ -400,36 +381,51 @@ async function loadCeoData() {
   });
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const agendaEvents: AgendaEvent[] = ((agendaRes.data ?? []) as Array<Record<string, any>>).map(mapApptRow);
+  const agendaEvents: AgendaEvent[] = ((agendaRes.data ?? []) as Array<Record<string, any>>).map(
+    mapApptRow,
+  );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const overdueEvents: AgendaEvent[] = ((overdueRes.data ?? []) as Array<Record<string, any>>).map(mapApptRow);
+  const overdueEvents: AgendaEvent[] = ((overdueRes.data ?? []) as Array<Record<string, any>>).map(
+    mapApptRow,
+  );
   const compromissosAtrasados: number =
     (overdueCountRes as { count?: number }).count ?? overdueEvents.length;
 
-  const funnelRow = (funnelRows as Array<{ id: string; stages?: string[]; stage_config?: unknown }> | null)?.[0];
+  const funnelRow = (
+    funnelRows as Array<{ id: string; stages?: string[]; stage_config?: unknown }> | null
+  )?.[0];
   const stageConfig: FunnelStageConfig[] = funnelRow
     ? parseStageConfig(funnelRow.stage_config, funnelRow.stages ?? [])
     : parseStageConfig(null);
 
   const opps: OppRow[] = rawOpps.map((o) => {
     const appt = nextApptMap.get(o.id as string);
+    const contact = o.contact as {
+      name?: string | null;
+      company?: string | null;
+      email?: string | null;
+      phone?: string | null;
+      custom_fields?: { setor?: string | null } | null;
+    } | null;
     return {
-      id:                 o.id,
-      title:              o.title,
-      stage:              o.stage,
-      value:              o.value,
-      probability:        o.probability,
-      description:        o.description,
-      custom_fields:      o.custom_fields,
-      updated_at:         o.updated_at,
-      tags:               o.tags,
+      id: o.id,
+      title: o.title,
+      stage: o.stage,
+      value: o.value,
+      probability: o.probability,
+      description: o.description,
+      custom_fields: o.custom_fields,
+      updated_at: o.updated_at,
+      tags: o.tags,
       expected_close_date: o.expected_close_date,
-      lost_reason:        o.lost_reason ?? null,
-      contact_name:       (o.contact as { name?: string } | null)?.name ?? null,
-      contact_company:    (o.contact as { company?: string } | null)?.company ?? null,
-      contact_setor:      (o.contact as { custom_fields?: { setor?: string } } | null)?.custom_fields?.setor ?? null,
-      next_appointment:   appt?.scheduledAt ?? null,
-      next_appt_tipo:     appt?.tipo ?? null,
+      lost_reason: o.lost_reason ?? null,
+      contact_name: contact?.name ?? null,
+      contact_company: contact?.company ?? null,
+      contact_email: contact?.email ?? null,
+      contact_phone: contact?.phone ?? null,
+      contact_setor: contact?.custom_fields?.setor ?? null,
+      next_appointment: appt?.scheduledAt ?? null,
+      next_appt_tipo: appt?.tipo ?? null,
     };
   });
 
@@ -454,6 +450,7 @@ async function loadCeoData() {
   return {
     supabase,
     user,
+    org,
     orgId,
     opps,
     stageConfig,
@@ -472,11 +469,37 @@ async function loadCeoData() {
 
 export async function getCeoPageData(): Promise<CeoPageData | { error: string }> {
   try {
-    const { opps, stageConfig, planName, aiUsed, aiLimit, ceoBrainEnabled, orgId } = await loadCeoData();
+    const {
+      opps,
+      stageConfig,
+      planName,
+      aiUsed,
+      aiLimit,
+      ceoBrainEnabled,
+      orgId,
+      agendaEvents,
+      compromissosAtrasados,
+    } = await loadCeoData();
 
     const context = buildFunnelContext(opps, stageConfig);
     const classif = classifyDeals(opps, stageConfig);
-    const health  = calcHealthScore(opps, context, stageConfig);
+    const health = calcHealthScore(opps, context, stageConfig);
+
+    const active = opps.filter((o) => isActiveStage(o.stage, stageConfig));
+    const missingValueCount = active.filter((o) =>
+      isMissingActionableValue(o.value, o.custom_fields),
+    ).length;
+    const withoutApptCount = active.filter(
+      (o) => !o.next_appointment || new Date(o.next_appointment) <= new Date(),
+    ).length;
+
+    const proactiveSummary: ProactiveSummary = {
+      overdueCount: compromissosAtrasados,
+      upcomingCount: agendaEvents.length,
+      missingValueCount,
+      withoutApptCount,
+      discardCount: classif.descartar.length,
+    };
 
     return {
       orgId,
@@ -484,6 +507,8 @@ export async function getCeoPageData(): Promise<CeoPageData | { error: string }>
       classif,
       health,
       deals: buildDealLinks(opps),
+      stageConfig,
+      proactiveSummary,
       planName,
       aiUsed,
       aiLimit,
@@ -527,19 +552,52 @@ export async function askCeo(
       return { error: quota.error };
     }
 
-    const context      = buildFunnelContext(opps, stageConfig);
+    const context = buildFunnelContext(opps, stageConfig);
     const dealsParados = buildDealsParados(opps, stageConfig);
-    const classif      = classifyDeals(opps, stageConfig);
-    const health       = calcHealthScore(opps, context, stageConfig);
+    const classif = classifyDeals(opps, stageConfig);
+    const health = calcHealthScore(opps, context, stageConfig);
 
     const deadlineLabel = suggestChallengeDeadlineLabel();
 
     const systemContent =
       mode === 'briefing'
-        ? buildBriefingPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, goalsProgress, overdueEvents)
+        ? buildBriefingPrompt(
+            opps,
+            context,
+            dealsParados,
+            classif,
+            health,
+            stageConfig,
+            agendaEvents,
+            compromissosAtrasados,
+            goalsProgress,
+            overdueEvents,
+          )
         : mode === 'challenge'
-          ? buildChallengePrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, deadlineLabel)
-          : buildSystemPrompt(opps, context, dealsParados, classif, health, stageConfig, agendaEvents, compromissosAtrasados, chipFocus, goalsProgress, overdueEvents);
+          ? buildChallengePrompt(
+              opps,
+              context,
+              dealsParados,
+              classif,
+              health,
+              stageConfig,
+              agendaEvents,
+              compromissosAtrasados,
+              deadlineLabel,
+            )
+          : buildSystemPrompt(
+              opps,
+              context,
+              dealsParados,
+              classif,
+              health,
+              stageConfig,
+              agendaEvents,
+              compromissosAtrasados,
+              chipFocus,
+              goalsProgress,
+              overdueEvents,
+            );
 
     const chatHistory = mode === 'chat' ? trimChatHistory(history) : history;
 
@@ -556,23 +614,21 @@ export async function askCeo(
     const {
       data: { user: sessionUser },
     } = await supabase.auth.getUser();
-    const { data: { session } } = await supabase.auth.getSession();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
     const token = session?.access_token;
 
     if (!sessionUser || !token) return { error: 'Sessão expirada. Faça login novamente.' };
 
     const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/proxy-ai`;
     const temperature =
-      mode === 'briefing'
-        ? 0.25
-        : mode === 'challenge'
-          ? 0.3
-          : chipFocus
-            ? 0.3
-            : 0.35;
+      mode === 'briefing' ? 0.25 : mode === 'challenge' ? 0.3 : chipFocus ? 0.3 : 0.35;
     const resolvedProvider: AiProvider = provider === 'deepseek' ? 'deepseek' : 'groq';
     const model =
-      resolvedProvider === 'deepseek' ? 'deepseek-v4-flash' : 'openai/gpt-oss-120b';
+      resolvedProvider === 'deepseek' ? DEFAULT_DEEPSEEK_MODEL : DEFAULT_GROQ_MODEL;
+
+    // ── Call 1: Clean narrative executive analysis (never mixed with JSON) ──
     const proxyResult = await callProxyAi(functionUrl, token, finalMessages, 3, temperature, {
       provider: resolvedProvider,
       model,
@@ -584,68 +640,100 @@ export async function askCeo(
     }
 
     let data = proxyResult.data;
-    let rawContent = extractAiMessageContent(data);
+    let extracted = extractVisibleChoice(data);
 
-    // gpt-oss / thinking models sometimes return empty content on the first try
-    if (!rawContent) {
-      const retry = await callProxyAi(functionUrl, token, finalMessages, 2, Math.min(temperature + 0.15, 0.6), {
-        provider: resolvedProvider,
-        model,
-        maxTokens: 4096,
-      });
+    // Retry once if content came back empty or leaked English chain-of-thought
+    if (!extracted.content || looksLikeReasoningDump(extracted.content)) {
+      const retry = await callProxyAi(
+        functionUrl,
+        token,
+        finalMessages,
+        2,
+        Math.min(temperature + 0.1, 0.55),
+        { provider: resolvedProvider, model, maxTokens: 4096 },
+      );
       if (retry.ok) {
         data = retry.data;
-        rawContent = extractAiMessageContent(data);
+        extracted = extractVisibleChoice(data);
       }
     }
 
-    if (!rawContent) {
+    let rawContent = extracted.content;
+    if (!rawContent || looksLikeReasoningDump(rawContent)) {
       return { error: toUserFacingAiError('empty_content') };
     }
-    const grounded = groundAiResponse(rawContent, buildDealLinks(opps));
-    const dealIds = new Set(opps.map((o) => o.id.toLowerCase()));
-    const appointmentIds = new Set(
-      [...agendaEvents, ...overdueEvents].map((e) => e.id.toLowerCase()),
-    );
-    const grounding = { dealIds, appointmentIds };
-    const parsed = parseCeoActions(grounded, grounding);
 
-    const wantsAgendaActions =
-      mode !== 'challenge' && (chipFocus === 'agenda' || mode === 'briefing' || parsed.actions.length > 0);
-
-    const preferredIds = [
-      ...classif.fechar.map((d) => d.id),
-      ...classif.risco.map((d) => d.id),
-    ];
-    const deterministic = wantsAgendaActions
-      ? buildDeterministicAgendaActions(overdueEvents, opps, preferredIds)
-      : [];
-
-    const actions =
-      mode === 'challenge'
-        ? []
-        : mergeCeoActions(parsed.actions, deterministic, grounding, 5);
-
-    let content = parsed.content.trim();
-    const badAnswer =
-      !content ||
-      looksLikeReasoningDump(content) ||
-      (wantsAgendaActions && isThinAgendaResponse(content));
-
-    if (wantsAgendaActions && badAnswer) {
-      content = buildAgendaFallbackContent(actions);
-    } else if (!content && actions.length > 0) {
-      content = buildAgendaFallbackContent(actions);
-    } else if (looksLikeReasoningDump(content)) {
-      // Non-agenda chips: never show English CoT either
-      content = '';
+    // Auto-continue once when the provider truncated mid-response (finish_reason === 'length')
+    if (extracted.finishReason === 'length') {
+      const contMessages: ChatMessage[] = [
+        ...finalMessages,
+        { role: 'assistant', content: rawContent },
+        {
+          role: 'user',
+          content:
+            'Sua resposta foi interrompida antes do fim. Continue exatamente de onde parou, sem repetir o que já escreveu, mantendo o mesmo formato.',
+        },
+      ];
+      const contRes = await callProxyAi(functionUrl, token, contMessages, 1, temperature, {
+        provider: resolvedProvider,
+        model,
+        maxTokens: 2048,
+      });
+      if (contRes.ok) {
+        const contExtracted = extractVisibleChoice(contRes.data);
+        if (contExtracted.content && !looksLikeReasoningDump(contExtracted.content)) {
+          rawContent = stitchContinuation(rawContent, contExtracted.content);
+        }
+      }
     }
-    if (!content.trim()) {
-      return { error: toUserFacingAiError('empty_content') };
-    }
+
+    const content = groundAiResponse(rawContent, buildDealLinks(opps));
     const usage = data.usage as { prompt_tokens: number; completion_tokens: number } | undefined;
-    const usedModel =
-      (typeof data.model === 'string' && data.model) || model;
+    const usedModel = (typeof data.model === 'string' && data.model) || model;
+
+    // ── Call 2: Decoupled structured CRM action proposals (never breaks Call 1) ──
+    let actions: ProposedCeoAction[] = [];
+    if (mode !== 'challenge' && opps.length > 0) {
+      const lastUserText =
+        mode === 'briefing'
+          ? 'Gerar briefing executivo e propor ações concretas de maior impacto na carteira.'
+          : [...chatHistory].reverse().find((m) => m.role === 'user')?.content ?? '';
+
+      try {
+        const extractorMessages = buildActionExtractorMessages({
+          userQuestion: lastUserText,
+          assistantReply: content,
+          deals: opps,
+          upcomingAppointments: agendaEvents,
+          overdueAppointments: overdueEvents,
+          stageConfig,
+        });
+
+        const actionRes = await callProxyAi(functionUrl, token, extractorMessages, 1, 0.1, {
+          provider: resolvedProvider,
+          model,
+          maxTokens: 1200,
+          responseFormat: { type: 'json_object' },
+        });
+
+        if (actionRes.ok) {
+          const actionChoice = extractVisibleChoice(actionRes.data);
+          if (actionChoice.content) {
+            actions = parseStructuredActionsResponse(
+              actionChoice.content,
+              {
+                deals: opps,
+                appointments: [...overdueEvents, ...agendaEvents],
+                stageConfig,
+              },
+              4,
+            );
+          }
+        }
+      } catch (err) {
+        console.error('[ceo] action extraction failed (non-fatal):', err);
+      }
+    }
 
     const { error: logError } = await supabase.from('ai_requests').insert({
       organization_id: orgId,
@@ -671,37 +759,46 @@ export async function askCeo(
   }
 }
 
+// ── Confirmed CRM Execution (human-in-the-loop only) ───────────────────────────
+
 const TIPO_OK = new Set(APPOINTMENT_TIPOS.map((t) => t.id));
 
 function isValidTipo(value: unknown): value is AppointmentTipo {
   return typeof value === 'string' && TIPO_OK.has(value as AppointmentTipo);
 }
 
-/** Executa uma ação de agenda proposta pela IA — só após confirmação humana na UI. */
-export async function confirmCeoAgendaAction(
+function revalidateCrmPaths() {
+  revalidatePath('/ceo');
+  revalidatePath('/funil');
+  revalidatePath('/agenda');
+  revalidatePath('/dashboard');
+}
+
+/** Executa uma ação proposta pela IA no CRM — somente após confirmação explícita do usuário. */
+export async function confirmCeoAction(
   action: ProposedCeoAction,
 ): Promise<ConfirmCeoActionResult> {
   try {
     const { supabase, user, org } = await getSessionContext();
-    if (!user || !org) return { ok: false, error: 'Sessão expirada. Faça login novamente.' };
+    if (!user || !org) {
+      return { ok: false, error: 'Sessão expirada. Faça login novamente.' };
+    }
     const orgId = org.organization_id;
 
-    if (action.kind === 'schedule') {
+    if (action.kind === 'draft_message') {
+      return { ok: true, summary: 'Rascunho pronto para envio.' };
+    }
+
+    // ── Agenda: agendar ──
+    if (action.kind === 'schedule_appointment') {
       if (!action.opportunityId || !action.title?.trim() || !action.scheduledAt) {
-        return { ok: false, error: 'Dados incompletos para agendar.' };
+        return { ok: false, error: 'Preencha título, data e hora para agendar.' };
       }
       if (!isValidTipo(action.tipo)) {
         return { ok: false, error: 'Tipo de compromisso inválido.' };
       }
 
-      const { data: opp } = await supabase
-        .from('opportunities')
-        .select('id')
-        .eq('id', action.opportunityId)
-        .eq('organization_id', orgId)
-        .is('deleted_at', null)
-        .maybeSingle();
-      if (!opp) return { ok: false, error: 'Negócio não encontrado na sua organização.' };
+      await assertCanModifyOpportunity(supabase, action.opportunityId, orgId, user.id, org.role);
 
       await createCalendarEvent({
         tipo: action.tipo,
@@ -710,49 +807,210 @@ export async function confirmCeoAgendaAction(
         note: action.note?.trim() || undefined,
         opportunity_id: action.opportunityId,
       });
-      revalidatePath('/ceo');
-      revalidatePath('/funil');
-      revalidatePath('/agenda');
-      return { ok: true };
+
+      await supabase
+        .from('opportunities')
+        .update({ updated_at: new Date().toISOString() })
+        .eq('id', action.opportunityId)
+        .eq('organization_id', orgId);
+
+      revalidateCrmPaths();
+      return { ok: true, summary: 'Compromisso criado na agenda.' };
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { data: appt } = await (supabase as any)
-      .from('appointments')
-      .select('id, tipo, title, scheduled_at, opportunity_id, location, note')
-      .eq('id', action.appointmentId)
-      .eq('organization_id', orgId)
-      .maybeSingle();
+    // ── Agenda: remarcar ou concluir ──
+    if (action.kind === 'reschedule_appointment' || action.kind === 'complete_appointment') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const { data: appt } = await (supabase as any)
+        .from('appointments')
+        .select('id, tipo, title, scheduled_at, opportunity_id, location, note')
+        .eq('id', action.appointmentId)
+        .eq('organization_id', orgId)
+        .maybeSingle();
 
-    if (!appt) return { ok: false, error: 'Compromisso não encontrado.' };
+      if (!appt) return { ok: false, error: 'Compromisso não encontrado.' };
+      if (appt.opportunity_id) {
+        await assertCanModifyOpportunity(
+          supabase,
+          appt.opportunity_id as string,
+          orgId,
+          user.id,
+          org.role,
+        );
+      }
 
-    if (action.kind === 'complete') {
-      await toggleCalendarEventDone(action.appointmentId, true);
-      revalidatePath('/ceo');
-      revalidatePath('/funil');
-      revalidatePath('/agenda');
-      return { ok: true };
+      if (action.kind === 'complete_appointment') {
+        await toggleCalendarEventDone(action.appointmentId, true);
+        revalidateCrmPaths();
+        return { ok: true, summary: 'Compromisso marcado como concluído.' };
+      }
+
+      if (!action.scheduledAt) {
+        return { ok: false, error: 'Informe a nova data e hora.' };
+      }
+      const tipo = isValidTipo(action.tipo) ? action.tipo : (appt.tipo as AppointmentTipo);
+      await updateCalendarEvent(action.appointmentId, {
+        tipo,
+        title: (action.title?.trim() || appt.title || 'Compromisso').trim(),
+        scheduled_at: normalizeScheduledAt(action.scheduledAt),
+        location: appt.location ?? undefined,
+        note: action.note?.trim() || appt.note || undefined,
+        opportunity_id: appt.opportunity_id ?? null,
+      });
+      revalidateCrmPaths();
+      return { ok: true, summary: 'Compromisso remarcado na agenda.' };
     }
 
-    if (!action.scheduledAt) {
-      return { ok: false, error: 'Informe a nova data/hora.' };
+    // ── Funil: ações sobre negócio ──
+    await assertCanModifyOpportunity(supabase, action.opportunityId, orgId, user.id, org.role);
+
+    const [{ data: oppRow }, { data: funnelRows }] = await Promise.all([
+      supabase
+        .from('opportunities')
+        .select('id, stage, value, description, custom_fields')
+        .eq('id', action.opportunityId)
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+        .maybeSingle(),
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (supabase as any)
+        .from('funnels')
+        .select('stages, stage_config')
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+        .limit(1),
+    ]);
+
+    if (!oppRow) return { ok: false, error: 'Negócio não encontrado na sua organização.' };
+
+    const funnelRow = (
+      funnelRows as Array<{ stages?: string[]; stage_config?: unknown }> | null
+    )?.[0];
+    const stageConfig = funnelRow
+      ? parseStageConfig(funnelRow.stage_config, funnelRow.stages ?? [])
+      : parseStageConfig(null);
+
+    if (action.kind === 'update_deal_value') {
+      const won = isWonStage(oppRow.stage, stageConfig);
+      if (action.valueDeferred && won) {
+        return {
+          ok: false,
+          error: 'Negócio ganho precisa de valor contratado, não pós-fechamento.',
+        };
+      }
+      if (!action.valueDeferred && !(typeof action.value === 'number' && action.value > 0)) {
+        return { ok: false, error: 'Informe um valor em R$ maior que zero ou marque pós-fechamento.' };
+      }
+
+      const prevCf =
+        oppRow.custom_fields && typeof oppRow.custom_fields === 'object'
+          ? (oppRow.custom_fields as Record<string, unknown>)
+          : {};
+      const nextCf = {
+        ...prevCf,
+        value_deferred: action.valueDeferred ? true : null,
+      };
+
+      const { error } = await supabase
+        .from('opportunities')
+        .update({
+          value: action.valueDeferred ? null : action.value,
+          custom_fields: nextCf,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', action.opportunityId)
+        .eq('organization_id', orgId);
+
+      if (error) return { ok: false, error: error.message };
+      revalidateCrmPaths();
+      return {
+        ok: true,
+        summary: action.valueDeferred
+          ? 'Marcado como valor pós-fechamento.'
+          : `Valor atualizado para R$ ${(action.value ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}.`,
+      };
     }
-    const tipo = isValidTipo(action.tipo) ? action.tipo : (appt.tipo as AppointmentTipo);
-    await updateCalendarEvent(action.appointmentId, {
-      tipo,
-      title: (action.title?.trim() || appt.title || 'Compromisso').trim(),
-      scheduled_at: normalizeScheduledAt(action.scheduledAt),
-      location: appt.location ?? undefined,
-      note: action.note?.trim() || appt.note || undefined,
-      opportunity_id: appt.opportunity_id ?? null,
+
+    if (action.kind === 'move_deal_stage') {
+      const resolvedId = resolveStageId(action.targetStage, stageConfig);
+      const targetCfg = stageConfig.find((s) => s.id === resolvedId);
+      if (!targetCfg) return { ok: false, error: 'Etapa de destino inválida.' };
+
+      const movingToWon = isWonStage(targetCfg.id, stageConfig);
+      if (movingToWon && !(oppRow.value && oppRow.value > 0)) {
+        return {
+          ok: false,
+          error: 'Cadastre o valor contratado antes de marcar o negócio como ganho.',
+        };
+      }
+
+      const movingToLost = isLostStage(targetCfg.id, stageConfig);
+      const reason = action.lostReason?.trim() ?? '';
+      if (movingToLost && !reason) {
+        return { ok: false, error: 'Informe o motivo da perda para mover para Perdido.' };
+      }
+
+      const { error } = await supabase
+        .from('opportunities')
+        .update({
+          stage: targetCfg.id,
+          probability: targetCfg.prob ?? 50,
+          lost_reason: movingToLost ? reason : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', action.opportunityId)
+        .eq('organization_id', orgId);
+
+      if (error) return { ok: false, error: error.message };
+
+      await supabase.from('activity_logs').insert({
+        organization_id: orgId,
+        user_id: user.id,
+        entity_type: 'opportunity',
+        entity_id: action.opportunityId,
+        type: 'stage_change',
+        description: `Movido para ${stageLabel(stageConfig, targetCfg.id)}`,
+        metadata: { from: oppRow.stage, to: targetCfg.id, via: 'rainmaker_ia' },
+      });
+
+      revalidateCrmPaths();
+      return { ok: true, summary: `Movido para ${targetCfg.label}.` };
+    }
+
+    // add_deal_note
+    const noteText = action.note?.trim();
+    if (!noteText) return { ok: false, error: 'Escreva o texto da nota antes de salvar.' };
+
+    const todayBr = new Date().toLocaleDateString('pt-BR', {
+      day: '2-digit',
+      month: '2-digit',
+      timeZone: APP_TIMEZONE,
     });
-    revalidatePath('/ceo');
-    revalidatePath('/funil');
-    revalidatePath('/agenda');
-    return { ok: true };
+    const stamped = `[${todayBr}] ${noteText}`;
+    const existingDesc = oppRow.description?.trim() ?? '';
+    const nextDescription =
+      action.append && existingDesc ? `${existingDesc}\n\n${stamped}` : stamped;
+
+    const { error } = await supabase
+      .from('opportunities')
+      .update({
+        description: nextDescription,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', action.opportunityId)
+      .eq('organization_id', orgId);
+
+    if (error) return { ok: false, error: error.message };
+    revalidateCrmPaths();
+    return { ok: true, summary: 'Nota salva no negócio.' };
   } catch (err) {
     const raw = err instanceof Error ? err.message : 'Erro ao aplicar ação';
-    console.error('[ceo] confirmCeoAgendaAction failed:', raw);
-    return { ok: false, error: 'Não foi possível aplicar a ação. Tente novamente.' };
+    console.error('[ceo] confirmCeoAction failed:', raw);
+    return {
+      ok: false,
+      error: raw.includes('permissão') || raw.includes('encontrado')
+        ? raw
+        : 'Não foi possível aplicar a ação. Tente novamente.',
+    };
   }
 }

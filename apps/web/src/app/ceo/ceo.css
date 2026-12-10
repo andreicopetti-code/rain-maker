@@ -675,24 +675,24 @@
 /* ── Action Bar ── */
 .ceo-action-bar {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  align-items: stretch;
   background: var(--surface);
   border-top: 1px solid var(--border);
-  padding: 6px 16px 8px;
-  gap: 4px 0;
+  padding: 0 20px;
+  gap: 0;
   flex-shrink: 0;
-  overflow-x: visible;
-  overflow-y: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   min-height: 52px;
-  row-gap: 4px;
 }
+.ceo-action-bar::-webkit-scrollbar { display: none; }
 
 .ceo-action-group {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 0;
+  padding: 8px 0;
   flex-shrink: 0;
 }
 
@@ -887,178 +887,6 @@
   align-items: center;
   gap: 6px;
 }
-
-/* ── Action cards (agenda confirmável) ─────────────────────────────────────── */
-
-.ceo-action-cards {
-  margin-top: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ceo-action-cards-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text3);
-}
-
-.ceo-action-card {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  padding: 12px 14px;
-}
-
-.ceo-action-card--schedule { border-left: 3px solid var(--green); }
-.ceo-action-card--reschedule { border-left: 3px solid var(--amber); }
-.ceo-action-card--complete { border-left: 3px solid var(--blue); }
-.ceo-action-card--done {
-  opacity: 0.78;
-  background: var(--surface2);
-}
-
-.ceo-action-card-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-bottom: 6px;
-  flex-wrap: wrap;
-}
-
-.ceo-action-card-kind {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--blue);
-}
-
-.ceo-action-card--schedule .ceo-action-card-kind { color: var(--green); }
-.ceo-action-card--reschedule .ceo-action-card-kind { color: var(--amber); }
-
-.ceo-action-card-hint {
-  font-size: 11px;
-  color: var(--text3);
-}
-
-.ceo-action-card-title {
-  font-size: 13px;
-  color: var(--text);
-  margin-bottom: 8px;
-  line-height: 1.4;
-}
-
-.ceo-action-card-sub {
-  font-weight: 500;
-  color: var(--text2);
-}
-
-.ceo-action-card-meta {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--text2);
-  line-height: 1.45;
-}
-
-.ceo-action-card-fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-
-.ceo-action-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 110px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text3);
-}
-
-.ceo-action-field--grow {
-  flex: 1 1 160px;
-}
-
-.ceo-action-field input,
-.ceo-action-field select {
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--text);
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 10px;
-  min-height: 38px;
-}
-
-.ceo-action-card-preview {
-  margin: 0 0 10px;
-  font-size: 12px;
-  color: var(--text2);
-}
-
-.ceo-action-card-error {
-  margin: 0 0 8px;
-  font-size: 12px;
-  color: var(--red, #c0392b);
-}
-
-.ceo-action-card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.ceo-action-confirm {
-  border: none;
-  border-radius: 8px;
-  background: var(--blue);
-  color: #fff;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 8px 12px;
-  min-height: 36px;
-  cursor: pointer;
-}
-
-.ceo-action-confirm:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.ceo-action-dismiss,
-.ceo-action-open-deal {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: transparent;
-  color: var(--text2);
-  font: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  padding: 8px 12px;
-  min-height: 36px;
-  cursor: pointer;
-}
-
-.ceo-action-open-deal {
-  color: var(--blue);
-  border-color: transparent;
-  margin-left: auto;
-}
-
-.ceo-action-card-ok {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--green);
-}
 .ceo-send-btn:hover { background: #1a66c0; }
 .ceo-send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .ceo-send-btn svg { width: 15px; height: 15px; }
@@ -1124,4 +952,331 @@
   .ceo-action-chip {
     min-height: 36px;
   }
+
+  .ceo-act-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ceo-proactive-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ── Proactive Welcome Strip ── */
+.ceo-proactive-strip {
+  width: 100%;
+  max-width: 720px;
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ceo-proactive-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text3);
+  text-align: center;
+}
+
+.ceo-proactive-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.ceo-proactive-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  font-family: inherit;
+}
+
+.ceo-proactive-btn:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--blue-bg);
+  transform: translateY(-1px);
+}
+
+.ceo-proactive-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ceo-proactive-btn-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text1);
+}
+
+.ceo-proactive-btn-sub {
+  font-size: 11.5px;
+  color: var(--text3);
+  line-height: 1.35;
+}
+
+/* ── Action Cards v2 (Human-in-the-loop CRM actions) ── */
+.ceo-act-wrap {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border2);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ceo-act-wrap-header {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text3);
+}
+
+.ceo-act-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ceo-act-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 11px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ceo-act-card--done {
+  border-color: #A7E3BE;
+  background: #F3FBF6;
+}
+
+.ceo-act-card--error {
+  border-color: #F5BFBF;
+}
+
+.ceo-act-card-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ceo-act-domain {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.ceo-act-domain--agenda   { background: #E8F1FD; color: #195BB5; }
+.ceo-act-domain--funil    { background: #FEF3DC; color: #9A5B00; }
+.ceo-act-domain--whatsapp { background: #E3F7EB; color: #13733E; }
+.ceo-act-domain--email    { background: #EFE9FE; color: #5B2EB5; }
+
+.ceo-act-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text1);
+}
+
+.ceo-act-deal {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  margin-left: auto;
+}
+
+.ceo-act-reason {
+  font-size: 12px;
+  color: var(--text3);
+  line-height: 1.4;
+}
+
+.ceo-act-summary {
+  font-size: 12.5px;
+  color: var(--text2);
+}
+
+.ceo-act-recipient {
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.ceo-act-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ceo-act-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ceo-act-input,
+.ceo-act-textarea {
+  font-family: inherit;
+  font-size: 12.5px;
+  color: var(--text1);
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 7px;
+  padding: 6px 9px;
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+.ceo-act-input:focus,
+.ceo-act-textarea:focus {
+  border-color: var(--blue);
+}
+
+.ceo-act-input--title,
+.ceo-act-input--money,
+.ceo-act-input--stage {
+  flex: 1 1 160px;
+}
+
+.ceo-act-input--tipo {
+  flex: 0 0 auto;
+}
+
+.ceo-act-textarea {
+  width: 100%;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.ceo-act-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--text2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ceo-act-stage-from {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  padding: 5px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+}
+
+.ceo-act-arrow {
+  color: var(--text3);
+  font-weight: 700;
+}
+
+.ceo-act-feedback {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.ceo-act-feedback--done {
+  color: #13733E;
+  background: #E3F7EB;
+}
+
+.ceo-act-feedback--error {
+  color: var(--red);
+  background: var(--red-bg);
+}
+
+.ceo-act-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.ceo-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 11px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: opacity 0.15s, background 0.15s;
+}
+
+.ceo-act-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ceo-act-btn--confirm {
+  background: var(--blue);
+  color: #fff;
+}
+.ceo-act-btn--confirm:hover:not(:disabled) {
+  background: #1a66c0;
+}
+
+.ceo-act-btn--whatsapp {
+  background: #1B9E4B;
+  color: #fff;
+}
+.ceo-act-btn--whatsapp:hover {
+  background: #15803D;
+}
+
+.ceo-act-btn--secondary {
+  background: var(--surface);
+  color: var(--text1);
+  border-color: var(--border2);
+}
+.ceo-act-btn--secondary:hover {
+  background: var(--bg);
+}
+
+.ceo-act-btn--dismiss {
+  background: transparent;
+  color: var(--text3);
+  border-color: var(--border);
+}
+.ceo-act-btn--dismiss:hover:not(:disabled) {
+  color: var(--text1);
+  background: var(--surface);
+}
+
+.ceo-act-btn--link {
+  margin-left: auto;
+  background: transparent;
+  color: var(--blue);
+  padding: 4px 6px;
+}
+.ceo-act-btn--link:hover {
+  text-decoration: underline;
 }
