@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 
 import {
   DEFAULT_GROQ_MODEL,
+  GROQ_ACTION_MODELS,
+  GROQ_ANALYSIS_MODELS,
   extractVisibleChoice,
+  isModelUnavailableError,
   looksLikeReasoningDump,
   stitchContinuation,
 } from '@/lib/ceo/ai-response';
@@ -67,8 +70,16 @@ const mockAppointments = [
   },
 ];
 
-test('DEFAULT_GROQ_MODEL uses non-reasoning llama-3.3-70b-versatile', () => {
-  assert.equal(DEFAULT_GROQ_MODEL, 'llama-3.3-70b-versatile');
+test('Groq model chain uses active Free/Developer models with proven gpt-oss-120b fallback', () => {
+  assert.equal(DEFAULT_GROQ_MODEL, 'qwen/qwen3.8-27b');
+  assert.ok(GROQ_ANALYSIS_MODELS.includes('openai/gpt-oss-120b'));
+  assert.ok(GROQ_ACTION_MODELS.includes('openai/gpt-oss-20b'));
+  assert.equal(
+    isModelUnavailableError(404, 'The model `llama-3.3-70b-versatile` does not exist or you do not have access to it.'),
+    true,
+  );
+  assert.equal(isModelUnavailableError(403, 'Contact Sales for Enterprise access'), true);
+  assert.equal(isModelUnavailableError(429, 'Rate limit reached'), false);
 });
 
 test('extractVisibleChoice never leaks reasoning_content and strips <think> blocks', () => {

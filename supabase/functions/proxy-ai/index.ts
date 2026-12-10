@@ -9,7 +9,8 @@ const PROVIDERS: Record<
   groq: {
     url: 'https://api.groq.com/openai/v1/chat/completions',
     keyEnv: 'GROQ_API_KEY',
-    defaultModel: 'llama-3.3-70b-versatile',
+    // Zero reasoning tokens by default on GroqCloud Free/Developer tier.
+    defaultModel: 'qwen/qwen3.8-27b',
   },
   deepseek: {
     url: 'https://api.deepseek.com/chat/completions',
@@ -17,8 +18,6 @@ const PROVIDERS: Record<
     defaultModel: 'deepseek-v4-flash',
   },
 }
-
-const REASONING_GROQ_RE = /(gpt-oss|qwq|deepseek-r1)/i
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -88,10 +87,11 @@ Deno.serve(async (req: Request) => {
     }
 
     const model = bodyModel?.trim() || cfg.defaultModel
-    const maxTokens =
-      typeof bodyMaxTokens === 'number' && Number.isFinite(bodyMaxTokens) && bodyMaxTokens >= 256
-        ? Math.min(Math.floor(bodyMaxTokens), 8192)
+    const requestedMax =
+      typeof bodyMaxTokens === 'number' && Number.isFinite(bodyMaxTokens)
+        ? Math.floor(bodyMaxTokens)
         : 4096
+    const maxTokens = Math.min(8192, Math.max(256, requestedMax))
 
     const payload: Record<string, unknown> = {
       model,
@@ -100,20 +100,29 @@ Deno.serve(async (req: Request) => {
       temperature,
     }
 
-    // Disable hidden thinking tokens that previously starved max_tokens and truncated replies.
-    if (provider === 'deepseek') {
-      payload.thinking = { type: 'disabled' }
-    } else if (REASONING_GROQ_RE.test(model)) {
-      payload.reasoning_effort = 'low'
-    }
-
     if (bodyResponseFormat && typeof bodyResponseFormat === 'object') {
       payload.response_format = bodyResponseFormat
     }
     if (Array.isArray(bodyTools) && bodyTools.length > 0) {
       payload.tools = bodyTools
-      if (bodyToolChoice !== undefined) {
-        payload.tool_choice = bodyToolChoice
+      if (bodyToolChoice !== undefined) payload.tool_choice = bodyToolChoice
+    }
+
+    // DeepSeek V4 defaults to thinking mode; disable so tokens go to visible output.
+    if (provider === 'deepseek') {
+      payload.thinking = { type: 'disabled' }
+    }
+
+    // Groq model-specific reasoning controls (per GroqCloud docs):
+    // - qwen/qwen3.8-27b supports reasoning_effort: 'none' (zero thinking tokens).
+    // - openai/gpt-oss-* supports reasoning_effort: 'low' + include_reasoning: false
+    //   (does NOT support reasoning_format).
+    if (provider === 'groq') {
+      if (/^qwen\//i.test(model)) {
+        payload.reasoning_effort = 'none'
+      } else if (/gpt-oss/i.test(model)) {
+        payload.reasoning_effort = 'low'
+        payload.include_reasoning = false
       }
     }
 

@@ -37,8 +37,10 @@ import { suggestChallengeDeadlineLabel } from '@/lib/ceo/challenge';
 import { buildDealLinks, groundAiResponse, type DealLink } from '@/lib/ceo/deal-links';
 import {
   DEFAULT_DEEPSEEK_MODEL,
-  DEFAULT_GROQ_MODEL,
+  GROQ_ACTION_MODELS,
+  GROQ_ANALYSIS_MODELS,
   extractVisibleChoice,
+  isModelUnavailableError,
   looksLikeReasoningDump,
   stitchContinuation,
 } from '@/lib/ceo/ai-response';
@@ -173,15 +175,20 @@ type ProxyAiOptions = {
   responseFormat?: Record<string, unknown>;
 };
 
+type ProxyAiCallResult =
+  | { ok: true; data: Record<string, unknown>; model: string }
+  | { ok: false; error: string; rawError: string; status: number };
+
 async function callProxyAi(
   functionUrl: string,
   token: string,
   messages: ChatMessage[],
-  maxAttempts = 3,
+  maxAttempts = 2,
   temperature = 0.4,
   opts: ProxyAiOptions = {},
-): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
+): Promise<ProxyAiCallResult> {
   let lastRaw = '';
+  let lastStatus = 500;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let res: Response;
@@ -206,20 +213,37 @@ async function callProxyAi(
       return {
         ok: false,
         error: toUserFacingAiError('conexão'),
+        rawError: 'network_error',
+        status: 0,
       };
     }
 
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
 
     if (res.ok) {
-      return { ok: true, data };
+      const usedModel =
+        (typeof data.model === 'string' && data.model) || opts.model || '';
+      return { ok: true, data, model: usedModel };
     }
 
     const msg = typeof data?.error === 'string' ? data.error : `Erro ${res.status}`;
     lastRaw = msg;
+    lastStatus = res.status;
+
+    console.error('[ceo] proxy-ai error:', {
+      status: res.status,
+      provider: opts.provider,
+      model: opts.model,
+      error: msg.slice(0, 300),
+    });
 
     if (msg.includes('GROQ_API_KEY') || msg.includes('DEEPSEEK_API_KEY')) {
-      return { ok: false, error: toUserFacingAiError(msg) };
+      return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
+    }
+
+    // Model unavailable / forbidden / not found → return immediately so fallback switches model
+    if (isModelUnavailableError(res.status, msg)) {
+      return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
     }
 
     const isRateLimit =
@@ -228,15 +252,77 @@ async function callProxyAi(
       /rate[_\s-]?limit|tokens per minute|\btpm\b/i.test(msg);
 
     if (isRateLimit && attempt < maxAttempts) {
-      const retrySec = parseRetrySeconds(msg) ?? attempt * 5;
+      const retrySec = Math.min(parseRetrySeconds(msg) ?? attempt * 3, 6);
       await new Promise((resolve) => setTimeout(resolve, retrySec * 1000));
       continue;
     }
 
-    return { ok: false, error: toUserFacingAiError(msg) };
+    return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
   }
 
-  return { ok: false, error: toUserFacingAiError(lastRaw || 'erro desconhecido') };
+  return {
+    ok: false,
+    error: toUserFacingAiError(lastRaw || 'erro desconhecido'),
+    rawError: lastRaw || 'erro desconhecido',
+    status: lastStatus,
+  };
+}
+
+/**
+ * Calls proxy-ai across a prioritized list of models.
+ * Automatically falls back on model-unavailable (403/404/400), payload limit (413),
+ * or per-model rate limit (429) without failing the user request.
+ */
+async function callWithModelFallback(
+  functionUrl: string,
+  token: string,
+  messages: ChatMessage[],
+  models: readonly string[],
+  temperature: number,
+  opts: Omit<ProxyAiOptions, 'model'> & { maxAttemptsPerModel?: number },
+): Promise<ProxyAiCallResult> {
+  let lastResult: ProxyAiCallResult = {
+    ok: false,
+    error: toUserFacingAiError('erro desconhecido'),
+    rawError: 'no_models',
+    status: 500,
+  };
+
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    const hasMore = i < models.length - 1;
+    const res = await callProxyAi(
+      functionUrl,
+      token,
+      messages,
+      // When fallback models exist, don't burn time waiting on retries for a broken/throttled model
+      hasMore ? 1 : (opts.maxAttemptsPerModel ?? 2),
+      temperature,
+      { ...opts, model },
+    );
+
+    if (res.ok) return res;
+    lastResult = res;
+
+    // Auth / missing API key errors won't be fixed by switching models on the same provider
+    if (
+      res.status === 401 ||
+      res.rawError.includes('GROQ_API_KEY') ||
+      res.rawError.includes('DEEPSEEK_API_KEY')
+    ) {
+      return res;
+    }
+
+    const canFallback =
+      isModelUnavailableError(res.status, res.rawError) ||
+      res.status === 429 ||
+      res.status === 413 ||
+      res.status >= 500;
+
+    if (!canFallback) return res;
+  }
+
+  return lastResult;
 }
 
 /** Remove briefing do histórico para a IA não copiar o formato em chips/perguntas. */
@@ -625,35 +711,48 @@ export async function askCeo(
     const temperature =
       mode === 'briefing' ? 0.25 : mode === 'challenge' ? 0.3 : chipFocus ? 0.3 : 0.35;
     const resolvedProvider: AiProvider = provider === 'deepseek' ? 'deepseek' : 'groq';
-    const model =
-      resolvedProvider === 'deepseek' ? DEFAULT_DEEPSEEK_MODEL : DEFAULT_GROQ_MODEL;
+    const analysisModels: readonly string[] =
+      resolvedProvider === 'deepseek' ? [DEFAULT_DEEPSEEK_MODEL] : GROQ_ANALYSIS_MODELS;
+    const actionModels: readonly string[] =
+      resolvedProvider === 'deepseek' ? [DEFAULT_DEEPSEEK_MODEL] : GROQ_ACTION_MODELS;
 
-    // ── Call 1: Clean narrative executive analysis (never mixed with JSON) ──
-    const proxyResult = await callProxyAi(functionUrl, token, finalMessages, 3, temperature, {
-      provider: resolvedProvider,
-      model,
-      maxTokens: 4096,
-    });
+    // ── Call 1: Clean narrative executive analysis (with automatic model fallback) ──
+    const proxyResult = await callWithModelFallback(
+      functionUrl,
+      token,
+      finalMessages,
+      analysisModels,
+      temperature,
+      {
+        provider: resolvedProvider,
+        maxTokens: 4096,
+        maxAttemptsPerModel: 2,
+      },
+    );
 
     if (!proxyResult.ok) {
       return { error: proxyResult.error };
     }
 
     let data = proxyResult.data;
+    let usedModel = proxyResult.model || analysisModels[0];
     let extracted = extractVisibleChoice(data);
 
-    // Retry once if content came back empty or leaked English chain-of-thought
+    // Retry once (or switch to next Groq model) if content came back empty or leaked English CoT
     if (!extracted.content || looksLikeReasoningDump(extracted.content)) {
-      const retry = await callProxyAi(
+      const altModels = analysisModels.filter((m) => m !== usedModel);
+      const retryModels = altModels.length > 0 ? altModels : [usedModel];
+      const retry = await callWithModelFallback(
         functionUrl,
         token,
         finalMessages,
-        2,
+        retryModels,
         Math.min(temperature + 0.1, 0.55),
-        { provider: resolvedProvider, model, maxTokens: 4096 },
+        { provider: resolvedProvider, maxTokens: 4096, maxAttemptsPerModel: 1 },
       );
       if (retry.ok) {
         data = retry.data;
+        usedModel = retry.model || usedModel;
         extracted = extractVisibleChoice(data);
       }
     }
@@ -676,7 +775,7 @@ export async function askCeo(
       ];
       const contRes = await callProxyAi(functionUrl, token, contMessages, 1, temperature, {
         provider: resolvedProvider,
-        model,
+        model: usedModel,
         maxTokens: 2048,
       });
       if (contRes.ok) {
@@ -689,9 +788,8 @@ export async function askCeo(
 
     const content = groundAiResponse(rawContent, buildDealLinks(opps));
     const usage = data.usage as { prompt_tokens: number; completion_tokens: number } | undefined;
-    const usedModel = (typeof data.model === 'string' && data.model) || model;
 
-    // ── Call 2: Decoupled structured CRM action proposals (never breaks Call 1) ──
+    // ── Call 2: Decoupled structured CRM action proposals (fast model / separate TPM bucket) ──
     let actions: ProposedCeoAction[] = [];
     if (mode !== 'challenge' && opps.length > 0) {
       const lastUserText =
@@ -709,26 +807,52 @@ export async function askCeo(
           stageConfig,
         });
 
-        const actionRes = await callProxyAi(functionUrl, token, extractorMessages, 1, 0.1, {
-          provider: resolvedProvider,
-          model,
-          maxTokens: 1200,
-          responseFormat: { type: 'json_object' },
-        });
+        let actionRes = await callWithModelFallback(
+          functionUrl,
+          token,
+          extractorMessages,
+          actionModels,
+          0.1,
+          {
+            provider: resolvedProvider,
+            maxTokens: 1200,
+            responseFormat: { type: 'json_object' },
+            maxAttemptsPerModel: 1,
+          },
+        );
 
-        if (actionRes.ok) {
-          const actionChoice = extractVisibleChoice(actionRes.data);
-          if (actionChoice.content) {
-            actions = parseStructuredActionsResponse(
-              actionChoice.content,
+        let actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
+        if (actionRes.ok && !actionChoice?.content) {
+          const failedModel = actionRes.model;
+          const nextActionModels = actionModels.filter((m) => m !== failedModel);
+          if (nextActionModels.length > 0) {
+            actionRes = await callWithModelFallback(
+              functionUrl,
+              token,
+              extractorMessages,
+              nextActionModels,
+              0.1,
               {
-                deals: opps,
-                appointments: [...overdueEvents, ...agendaEvents],
-                stageConfig,
+                provider: resolvedProvider,
+                maxTokens: 1200,
+                responseFormat: { type: 'json_object' },
+                maxAttemptsPerModel: 1,
               },
-              4,
             );
+            actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
           }
+        }
+
+        if (actionChoice?.content) {
+          actions = parseStructuredActionsResponse(
+            actionChoice.content,
+            {
+              deals: opps,
+              appointments: [...overdueEvents, ...agendaEvents],
+              stageConfig,
+            },
+            4,
+          );
         }
       } catch (err) {
         console.error('[ceo] action extraction failed (non-fatal):', err);

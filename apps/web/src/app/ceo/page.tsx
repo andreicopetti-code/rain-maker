@@ -4,6 +4,8 @@ import { getSessionContext } from '@/lib/org/session-context';
 import { getCeoPageData } from './actions';
 import { CeoChat } from '@/components/ceo/CeoChat';
 
+export const maxDuration = 60;
+
 export default async function CeoPage() {
   const { user } = await getSessionContext();
   if (!user) redirect('/login');
