@@ -671,18 +671,49 @@ function ChallengeCard({
 
 // ── Message Bubble ─────────────────────────────────────────────────────────────
 
+function UserAvatar({
+  initials,
+  avatarUrl,
+  displayName,
+}: {
+  initials: string;
+  avatarUrl: string | null;
+  displayName: string;
+}) {
+  return (
+    <div
+      className="ceo-msg-avatar user"
+      title={displayName || 'Você'}
+      aria-label={displayName || 'Você'}
+    >
+      {avatarUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatarUrl} alt="" className="ceo-msg-avatar-img" />
+      ) : (
+        <span aria-hidden="true">{initials}</span>
+      )}
+    </div>
+  );
+}
+
 function MessageBubble({
   msg,
   innerRef,
   resolveDealId,
   onOpenDeal,
   stageConfig,
+  userInitials,
+  userAvatarUrl,
+  userDisplayName,
 }: {
   msg: Message;
   innerRef?: React.Ref<HTMLDivElement>;
   resolveDealId: DealResolver;
   onOpenDeal: (id: string) => void;
   stageConfig: FunnelStageConfig[];
+  userInitials: string;
+  userAvatarUrl: string | null;
+  userDisplayName: string;
 }) {
   const isUser = msg.role === 'user';
   const bubbleRef = useRef<HTMLDivElement>(null);
@@ -705,9 +736,15 @@ function MessageBubble({
 
   return (
     <div ref={innerRef} className={`ceo-msg${isUser ? ' user' : ''}`}>
-      <div className={`ceo-msg-avatar ${isUser ? 'user' : 'ai'}`}>
-        {isUser ? 'Você' : APP_AI_AVATAR_LABEL}
-      </div>
+      {isUser ? (
+        <UserAvatar
+          initials={userInitials}
+          avatarUrl={userAvatarUrl}
+          displayName={userDisplayName}
+        />
+      ) : (
+        <div className="ceo-msg-avatar ai">{APP_AI_AVATAR_LABEL}</div>
+      )}
       <div className="ceo-msg-bubble" ref={bubbleRef}>
         {isUser ? (
           msg.content
@@ -1124,6 +1161,9 @@ export function CeoChat({ pageData }: Props) {
                 resolveDealId={resolveDealId}
                 onOpenDeal={openDeal}
                 stageConfig={pageData.stageConfig}
+                userInitials={pageData.userInitials}
+                userAvatarUrl={pageData.userAvatarUrl}
+                userDisplayName={pageData.userDisplayName}
               />
             );
           })}

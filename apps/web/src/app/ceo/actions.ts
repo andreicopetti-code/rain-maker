@@ -56,6 +56,7 @@ import {
   updateCalendarEvent,
 } from '@/app/agenda/actions';
 import { APP_TIMEZONE, normalizeScheduledAt } from '@/lib/appointments/datetime';
+import { profileDisplayName, profileInitials } from '@/lib/auth/display';
 
 export type ChatMessage = { role: 'user' | 'assistant' | 'system'; content: string };
 
@@ -365,6 +366,9 @@ export type CeoPageData = {
   aiLimit: number;
   quotaExceeded: boolean;
   ceoBrainEnabled: boolean;
+  userInitials: string;
+  userAvatarUrl: string | null;
+  userDisplayName: string;
 };
 
 // ── Auth + Data Loader ─────────────────────────────────────────────────────────
@@ -376,7 +380,7 @@ async function loadCeoData() {
 
   const orgId: string = org.organization_id;
 
-  const [{ data: funnelRows }, planCtx, { data: orgGoalsRow }] = await Promise.all([
+  const [{ data: funnelRows }, planCtx, { data: orgGoalsRow }, { data: profile }] = await Promise.all([
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (supabase as any)
       .from('funnels')
@@ -389,6 +393,11 @@ async function loadCeoData() {
       .from('organizations')
       .select('goal_monthly, goal_annual')
       .eq('id', orgId)
+      .maybeSingle(),
+    supabase
+      .from('profiles')
+      .select('full_name, avatar_url')
+      .eq('id', user.id)
       .maybeSingle(),
   ]);
 
@@ -550,6 +559,11 @@ async function loadCeoData() {
     annual: orgGoalsRow?.goal_annual != null ? Number(orgGoalsRow.goal_annual) : null,
   };
   const goalsProgress: RevenueGoalsProgress = computeRevenueGoalsFromOpps(goals, opps, stageConfig);
+  const meta = user.user_metadata as { full_name?: string; avatar_url?: string } | undefined;
+  const userProfile = {
+    fullName: profile?.full_name ?? meta?.full_name ?? null,
+    email: user.email ?? '',
+  };
 
   return {
     supabase,
@@ -566,6 +580,9 @@ async function loadCeoData() {
     overdueEvents,
     compromissosAtrasados,
     goalsProgress,
+    userInitials: profileInitials(userProfile),
+    userAvatarUrl: profile?.avatar_url ?? meta?.avatar_url ?? null,
+    userDisplayName: profileDisplayName(userProfile),
   };
 }
 
@@ -583,6 +600,9 @@ export async function getCeoPageData(): Promise<CeoPageData | { error: string }>
       orgId,
       agendaEvents,
       compromissosAtrasados,
+      userInitials,
+      userAvatarUrl,
+      userDisplayName,
     } = await loadCeoData();
 
     const context = buildFunnelContext(opps, stageConfig);
@@ -618,6 +638,9 @@ export async function getCeoPageData(): Promise<CeoPageData | { error: string }>
       aiLimit,
       quotaExceeded: aiUsed >= aiLimit,
       ceoBrainEnabled,
+      userInitials,
+      userAvatarUrl,
+      userDisplayName,
     };
   } catch (err) {
     const raw = err instanceof Error ? err.message : 'Erro desconhecido';
