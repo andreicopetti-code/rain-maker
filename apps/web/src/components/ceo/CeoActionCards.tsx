@@ -497,17 +497,19 @@ export function CeoActionCards({
   actions,
   stageConfig,
   onOpenDeal,
+  heading = 'Ações sugeridas pela IA — revise antes de aplicar',
 }: {
   actions: ProposedCeoAction[];
   stageConfig: FunnelStageConfig[];
   onOpenDeal?: (id: string) => void;
+  heading?: string;
 }) {
   if (!actions || actions.length === 0) return null;
 
   return (
     <div className="ceo-act-wrap">
       <div className="ceo-act-wrap-header">
-        Ações sugeridas pela IA — revise antes de aplicar
+        {heading}
       </div>
       <div className="ceo-act-list">
         {actions.map((action, idx) => {
