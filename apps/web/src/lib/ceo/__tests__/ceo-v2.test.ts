@@ -109,6 +109,9 @@ test('extractVisibleChoice never leaks reasoning_content and strips <think> bloc
   });
   assert.equal(withThinkTag.content, '🧭 DIAGNÓSTICO\nCarteira saudável.');
   assert.equal(withThinkTag.finishReason, 'stop');
+  assert.equal(extractVisibleChoice({
+    choices: [{ finish_reason: 'length', message: { content: '<think>Raciocínio interrompido' } }],
+  }).content, '');
 });
 
 test('looksLikeReasoningDump catches English CoT and accepts PT-BR analysis', () => {
@@ -232,17 +235,15 @@ test('parseStructuredActionsResponse validates all 7 CRM action kinds and reject
   assert.equal(draft.recipientPhone, '(11) 99999-1234');
   assert.equal(draft.dealName, 'Banco Arbi');
 
-  // Verify Lost stage supplies editable default lostReason when omitted and preserves custom reason
-  const lostDefaultReason = parseStructuredActionsResponse(
+  // Reject loss without evidence in the payload; never invent a reason.
+  const lostWithoutReason = parseStructuredActionsResponse(
     JSON.stringify({
       actions: [{ kind: 'move_deal_stage', opportunityId: DEAL_A, targetStage: 'Perdido' }],
     }),
     { deals: mockDeals, appointments: mockAppointments, stageConfig },
     4,
   );
-  assert.equal(lostDefaultReason.length, 1);
-  assert.equal(lostDefaultReason[0].kind, 'move_deal_stage');
-  assert.ok(lostDefaultReason[0].lostReason && lostDefaultReason[0].lostReason.length > 0);
+  assert.equal(lostWithoutReason.length, 0);
 
   const lostWithReason = parseStructuredActionsResponse(
     JSON.stringify({
@@ -277,6 +278,9 @@ test('buildActionExtractorMessages produces clean decoupled JSON-only prompt', (
   assert.equal(msgs[1].role, 'user');
   assert.ok(msgs[1].content.includes(DEAL_A));
   assert.ok(msgs[1].content.includes(APPT_1));
+  assert.match(msgs[0].content, /Inatividade isolada pede validação/);
+  assert.match(msgs[1].content, /"temEmail":true/);
+  assert.doesNotMatch(msgs[1].content, /carlos@arbi\.com\.br|99999-1234/);
 });
 
 test('buildWhatsAppUrl and buildEmailComposeHref format links properly', () => {

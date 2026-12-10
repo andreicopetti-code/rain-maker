@@ -67,7 +67,7 @@ export type AiProvider = 'deepseek' | 'groq';
 export type AskResult =
   | {
       content: string;
-      actions?: ProposedCeoAction[];
+      incomplete: boolean;
       usage?: { prompt_tokens: number; completion_tokens: number };
       aiUsed: number;
       aiLimit: number;
@@ -346,10 +346,10 @@ async function callWithModelFallback(
 /** Remove briefing do histórico para a IA não copiar o formato em chips/perguntas. */
 function trimChatHistory(history: ChatMessage[]): ChatMessage[] {
   return history.filter((m) => {
-    if (m.role !== 'assistant') return true;
+    if (m.role !== 'assistant') return m.role === 'user';
     const c = m.content;
     return !(c.includes('⏰ HOJE') && c.includes('🧭 DIAGNÓSTICO'));
-  });
+  }).slice(-8);
 }
 
 export type CeoPageData = {
@@ -662,6 +662,8 @@ export async function askCeo(
     const health = calcHealthScore(opps, context, stageConfig);
 
     const deadlineLabel = suggestChallengeDeadlineLabel();
+    const chatHistory = mode === 'chat' ? trimChatHistory(history) : [];
+    const question = chatHistory.findLast((message) => message.role === 'user')?.content ?? '';
 
     const systemContent =
       mode === 'briefing'
@@ -701,9 +703,8 @@ export async function askCeo(
               chipFocus,
               goalsProgress,
               overdueEvents,
+              question,
             );
-
-    const chatHistory = mode === 'chat' ? trimChatHistory(history) : history;
 
     const messages: ChatMessage[] =
       chatHistory.length === 0
@@ -781,14 +782,15 @@ export async function askCeo(
     }
 
     // Auto-continue once when the provider truncated mid-response (only if enough time budget remains)
-    if (extracted.finishReason === 'length' && Date.now() - startedAt < 5500) {
+    let incomplete = extracted.finishReason === 'length';
+    if (incomplete && Date.now() - startedAt < 5500) {
       const contMessages: ChatMessage[] = [
         ...finalMessages,
         { role: 'assistant', content: rawContent },
         {
           role: 'user',
           content:
-            'Sua resposta foi interrompida antes do fim. Continue exatamente de onde parou, sem repetir o que já escreveu, mantendo o mesmo formato.',
+            'A resposta anterior foi cortada. Complete o item em andamento e só os itens essenciais que faltam. Use os mesmos dados e formato, sem repetir seções nem introduzir hipóteses novas.',
         },
       ];
       const contRes = await callProxyAi(functionUrl, token, contMessages, 1, temperature, {
@@ -800,7 +802,9 @@ export async function askCeo(
       if (contRes.ok) {
         const contExtracted = extractVisibleChoice(contRes.data);
         if (contExtracted.content && !looksLikeReasoningDump(contExtracted.content)) {
-          rawContent = stitchContinuation(rawContent, contExtracted.content);
+          const combined = stitchContinuation(rawContent, contExtracted.content);
+          incomplete = combined === rawContent || contExtracted.finishReason === 'length';
+          rawContent = combined;
         }
       }
     }
@@ -821,6 +825,7 @@ export async function askCeo(
 
     return {
       content,
+      incomplete,
       usage,
       aiUsed: quota.used,
       aiLimit: quota.limit,

@@ -28,7 +28,7 @@ export type ExtractedChoice = {
   finishReason: string | null;
 };
 
-const THINK_BLOCK_RE = /<think>[\s\S]*?<\/think>/gi;
+const THINK_BLOCK_RE = /<think>[\s\S]*?(?:<\/think>|$)/gi;
 
 /** Detect upstream errors caused by model access/deprecation/unsupported model ID. */
 export function isModelUnavailableError(status: number, rawError: string): boolean {

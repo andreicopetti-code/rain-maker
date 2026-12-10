@@ -32,6 +32,7 @@ type Message = {
   content: string;
   actions?: ProposedCeoAction[];
   actionsLoading?: boolean;
+  incomplete?: boolean;
 };
 type Props   = { pageData: CeoPageData };
 
@@ -65,19 +66,19 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
     chips: [
       {
         id: 'fechar', label: 'Fechar agora', focus: 'fechar', variant: 'green', countKey: 'fechar',
-        prompt: 'Liste até 3 negócios para fechar esta semana. Use o formato de cards do sistema (🔥 FECHAR AGORA).',
+        prompt: 'Quais negócios têm sinais reais de fechar esta semana? Diga o que falta confirmar e qual ação tomar.',
       },
       {
         id: 'risco', label: 'Em risco', focus: 'risco', variant: 'amber', countKey: 'risco',
-        prompt: 'Quais negócios estão em risco de se perder? Para cada um: causa provável e ações específicas para reverter.',
+        prompt: 'Quais negócios merecem atenção primeiro? Aponte o sinal de risco e a ação para recuperar cada um.',
       },
       {
         id: 'parados', label: 'Parados', focus: 'parados', variant: 'amber',
-        prompt: 'Liste todos os negócios parados por mais tempo, com quantos dias, e dê um plano de reativação específico para cada um.',
+        prompt: 'Priorize até 5 negócios inativos sem compromisso futuro. Informe há quantos dias não são atualizados e como reativá-los.',
       },
       {
         id: 'descartar', label: 'Descartar', focus: 'descartar', variant: 'muted', countKey: 'descartar',
-        prompt: 'Quais negócios devo descartar da carteira agora? Justifique com dados concretos e diga como liberar o foco da equipe.',
+        prompt: 'Quais negócios devo marcar como Perdido, tentar reativar ou manter? Justifique a decisão com dados do CRM.',
       },
     ],
   },
@@ -86,15 +87,15 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
     chips: [
       {
         id: 'diagnostico', label: 'Visão geral', focus: 'visao', variant: 'blue',
-        prompt: 'Faça um diagnóstico executivo da carteira de vendas: saúde, riscos imediatos, gargalos e as 3 ações prioritárias desta semana.',
+        prompt: 'Qual é o principal gargalo da carteira? Mostre a evidência e recomende os próximos passos desta semana.',
       },
       {
         id: 'movimentos', label: 'Próximos movimentos', focus: 'movimentos', variant: 'blue',
-        prompt: 'Quais são os 3 movimentos mais estratégicos que devo fazer na carteira nas próximas 2 semanas para maximizar receita?',
+        prompt: 'Quais movimentos priorizar nas próximas duas semanas? Diga o que cada um deve destravar e por onde começar.',
       },
       {
         id: 'concentracao', label: 'Concentração de risco', focus: 'concentracao', variant: 'blue',
-        prompt: 'Existe concentração de risco na carteira? Quais negócios, se perdidos, comprometem seriamente o resultado do mês?',
+        prompt: 'Quanto do valor aberto está concentrado nos maiores negócios e como reduzir essa dependência?',
       },
     ],
   },
@@ -103,11 +104,11 @@ const ACTION_GROUPS: { label: string; chips: ChipDef[] }[] = [
     chips: [
       {
         id: 'perdas', label: 'Perdas recentes', focus: 'perdas', variant: 'muted',
-        prompt: 'Analise os negócios perdidos. Existe padrão de classificação, etapa ou setor? O que muda no processo para evitar repetição?',
+        prompt: 'O que as perdas registradas têm em comum? Separe motivos registrados de hipóteses e proponha uma mudança de processo.',
       },
       {
         id: 'meta', label: 'Meta do mês', focus: 'meta', variant: 'muted',
-        prompt: 'Com base nos negócios ativos e datas previstas, estou no caminho de fechar o mês bem? Quais negócios podem virar receita este mês?',
+        prompt: 'Quanto da meta do mês já atingimos, quanto falta e quais negócios podem contribuir? Separe realizado de previsão.',
       },
     ],
   },
@@ -235,22 +236,28 @@ function renderImmediateActionItems(text: string) {
 
 function renderHashSection(lines: string[], resolveDealId?: DealResolver) {
   const company = lines[0].replace(/^###+\s+/, '').trim();
+  if (!resolveDealId?.(company)) {
+    return `<p class="ceo-para"><strong>${applyInlineMarkdown(company)}</strong></p>` +
+      renderLines(lines.slice(1), '', resolveDealId);
+  }
   const metaParts: string[] = [];
   const actionParts: string[] = [];
 
   for (const raw of lines.slice(1)) {
     const line = raw.trim();
-    if (!line || /^Ações concretas/i.test(line)) continue;
+    if (!line || /^Ações concretas\s*:?\s*$/i.test(line)) continue;
     if (/^-\s+Etapa:/i.test(line)) {
       metaParts.push(line.replace(/^-\s+/, ''));
     } else if (/^-\s+Perfil:/i.test(line)) {
       metaParts.push(line.replace(/^-\s+Perfil:\s*/i, ''));
     } else if (/^\d+\s*$/.test(line)) {
       continue;
-    } else if (/^\d+\s+/.test(line)) {
-      actionParts.push(line.replace(/^\d+\s+/, '').trim());
+    } else if (/^\d+\.?\s+/.test(line)) {
+      actionParts.push(line.replace(/^\d+\.?\s+/, '').trim());
     } else if (line.startsWith('-')) {
       metaParts.push(line.replace(/^-\s+/, ''));
+    } else {
+      actionParts.push(line.replace(/^→\s*/, ''));
     }
   }
 
@@ -278,7 +285,7 @@ function renderMarkdownTable(lines: string[]) {
 }
 
 function renderMarkdown(text: string, resolveDealId?: DealResolver) {
-  const sectionRe = /^((?:⏰|🧭|🔥|⚠️|📋|🎯|✅|🗑️|🏆|📊)\s+.+)$/;
+  const sectionRe = /^(⏰|🧭|🔥|⚠️?|📋|🎯|✅|🗑️?|🏆|📊|📉|📌)\s+(.+)$/u;
 
   const blocks = text.split(/\n\n+/);
   const html: string[] = [];
@@ -301,10 +308,9 @@ function renderMarkdown(text: string, resolveDealId?: DealResolver) {
       continue;
     }
 
-    if (sectionRe.test(firstLine) && lines.length === 1) {
-      const title = firstLine;
-      const emoji = title.slice(0, 2).trim();
-      const label = title.slice(2).trim();
+    const section = firstLine.match(sectionRe);
+    if (section) {
+      const [, emoji, label] = section;
       lastSection = label.toLowerCase();
       html.push(
         `<div class="ceo-section-title">` +
@@ -312,21 +318,7 @@ function renderMarkdown(text: string, resolveDealId?: DealResolver) {
         `<span class="ceo-section-label">${applyInlineMarkdown(label)}</span>` +
         `</div>`,
       );
-      continue;
-    }
-
-    if (sectionRe.test(firstLine) && lines.length > 1) {
-      const title = firstLine;
-      const emoji = title.slice(0, 2).trim();
-      const label = title.slice(2).trim();
-      lastSection = label.toLowerCase();
-      html.push(
-        `<div class="ceo-section-title">` +
-        `<span class="ceo-section-emoji">${emoji}</span>` +
-        `<span class="ceo-section-label">${applyInlineMarkdown(label)}</span>` +
-        `</div>`,
-      );
-      html.push(renderLines(lines.slice(1), lastSection, resolveDealId));
+      if (lines.length > 1) html.push(renderLines(lines.slice(1), lastSection, resolveDealId));
       continue;
     }
 
@@ -722,6 +714,11 @@ function MessageBubble({
         ) : (
           <>
             <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
+            {msg.incomplete && (
+              <p className="ceo-act-loading" role="status">
+                Resposta interrompida. Tente novamente com um pedido mais específico.
+              </p>
+            )}
             {msg.actionsLoading && (
               <div className="ceo-act-loading">Preparando ações sugeridas…</div>
             )}
@@ -843,11 +840,10 @@ export function CeoChat({ pageData }: Props) {
   function addMessage(
     role: 'user' | 'assistant',
     content: string,
-    actions?: ProposedCeoAction[],
-    actionsLoading = false,
+    state?: Pick<Message, 'actionsLoading' | 'incomplete'>,
   ): string {
     const id = uid();
-    setMessages((prev) => [...prev, { id, role, content, actions, actionsLoading }]);
+    setMessages((prev) => [...prev, { id, role, content, ...state }]);
     return id;
   }
 
@@ -890,14 +886,14 @@ export function CeoChat({ pageData }: Props) {
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          const msgId = addMessage('assistant', result.content, result.actions, true);
+          const msgId = addMessage('assistant', result.content, {
+            incomplete: result.incomplete,
+            actionsLoading: !result.incomplete,
+          });
           applyQuotaFromResult(result);
-          hydrateActionsForMessage(
-            msgId,
-            'Gerar briefing executivo e propor ações concretas de maior impacto na carteira.',
-            result.content,
-            provider,
-          );
+          if (!result.incomplete) {
+            hydrateActionsForMessage(msgId, 'Preparar as ações prioritárias recomendadas no briefing.', result.content, provider);
+          }
         }
       } catch (err) {
         console.error('[ceo] runBriefing failed:', err);
@@ -929,12 +925,12 @@ export function CeoChat({ pageData }: Props) {
           return;
         }
 
-        const stored = buildStoredChallenge(result.content);
+        const stored = result.incomplete ? null : buildStoredChallenge(result.content);
         if (stored) {
           saveStoredChallenge(pageData.orgId, stored);
           setActiveChallenge(stored);
         }
-        addMessage('assistant', result.content);
+        addMessage('assistant', result.content, { incomplete: result.incomplete });
         applyQuotaFromResult(result);
       } catch {
         addMessage('assistant', 'Não foi possível gerar a resposta agora. Tente novamente em instantes.');
@@ -986,9 +982,12 @@ export function CeoChat({ pageData }: Props) {
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          const msgId = addMessage('assistant', result.content, result.actions, true);
+          const msgId = addMessage('assistant', result.content, {
+            incomplete: result.incomplete,
+            actionsLoading: !result.incomplete,
+          });
           applyQuotaFromResult(result);
-          hydrateActionsForMessage(msgId, userMsg, result.content, provider);
+          if (!result.incomplete) hydrateActionsForMessage(msgId, userMsg, result.content, provider);
         }
       } catch (err) {
         console.error('[ceo] sendMessage failed:', err);
@@ -1020,28 +1019,31 @@ export function CeoChat({ pageData }: Props) {
     proactiveItems.push({
       label: `Resolver ${ps.overdueCount} atrasado${ps.overdueCount > 1 ? 's' : ''}`,
       sub: 'Remarcar ou concluir compromissos vencidos na agenda',
-      prompt: 'Revise meus compromissos atrasados e sugira quais remarcar e quais concluir agora.',
+      prompt: 'Quais compromissos atrasados devo remarcar e em quais preciso confirmar se já ocorreram?',
+      focus: 'agenda-atrasada',
     });
   }
   if (ps.missingValueCount > 0) {
     proactiveItems.push({
       label: `${ps.missingValueCount} negócio${ps.missingValueCount > 1 ? 's' : ''} sem valor`,
-      sub: 'Qualificar ticket estimado ou marcar pós-fechamento',
-      prompt: 'Quais negócios ativos ainda estão sem valor definido? Me ajude a priorizar, definir valor ou marcar como pós-fechamento e preparar a abordagem.',
+      sub: 'Priorizar o que precisa ter valor definido',
+      prompt: 'Quais negócios sem valor devo priorizar e o que preciso perguntar para qualificar o valor?',
+      focus: 'sem-valor',
     });
   }
   if (ps.withoutApptCount > 0 && proactiveItems.length < 3) {
     proactiveItems.push({
       label: `${ps.withoutApptCount} sem próximo passo`,
       sub: 'Agendar follow-up para negócios ativos sem compromisso',
-      prompt: 'Quais negócios ativos estão sem compromisso futuro agendado? Sugira o melhor próximo passo e agendamento para os mais importantes.',
+      prompt: 'Quais negócios sem compromisso futuro devo priorizar? Sugira objetivo e prazo para o próximo contato.',
+      focus: 'sem-agenda',
     });
   }
   if (ps.discardCount > 0 && proactiveItems.length < 3) {
     proactiveItems.push({
       label: `Higienizar ${ps.discardCount} parado${ps.discardCount > 1 ? 's' : ''}`,
       sub: 'Decidir quais mover para Perdido ou tentar última reativação',
-      prompt: 'Analise os negócios sugeridos para descarte: quais devo mover para Perdido (com motivo) e quais merecem uma última mensagem de reativação?',
+      prompt: 'Quais candidatos a descarte têm motivo comprovado para marcar como Perdido? Quais devo reativar ou manter?',
       focus: 'descartar',
     });
   }
@@ -1049,7 +1051,8 @@ export function CeoChat({ pageData }: Props) {
     proactiveItems.push({
       label: `Preparar próximas reuniões (${ps.upcomingCount})`,
       sub: 'Salvar pauta no negócio e rascunhar confirmação por WhatsApp ou e-mail',
-      prompt: 'Revise meus próximos compromissos dos próximos 7 dias, prepare a pauta de cada reunião prioritária e rascunhe mensagens de confirmação para enviar.',
+      prompt: 'Quais são os dois compromissos mais importantes dos próximos sete dias? Prepare pauta e mensagem de confirmação.',
+      focus: 'agenda-futura',
     });
   }
 
