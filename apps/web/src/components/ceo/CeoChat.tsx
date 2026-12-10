@@ -3,7 +3,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import '@/app/ceo/ceo.css';
-import { askCeo, type AiProvider, type ChatMessage, type CeoPageData } from '@/app/ceo/actions';
+import {
+  askCeo,
+  proposeCeoActions,
+  type AiProvider,
+  type ChatMessage,
+  type CeoPageData,
+} from '@/app/ceo/actions';
 import { CeoActionCards } from '@/components/ceo/CeoActionCards';
 import { APP_AI_AVATAR_LABEL } from '@/lib/brand';
 import type { ProposedCeoAction } from '@/lib/ceo/action-cards';
@@ -25,6 +31,7 @@ type Message = {
   role: 'user' | 'assistant';
   content: string;
   actions?: ProposedCeoAction[];
+  actionsLoading?: boolean;
 };
 type Props   = { pageData: CeoPageData };
 
@@ -715,6 +722,9 @@ function MessageBubble({
         ) : (
           <>
             <span dangerouslySetInnerHTML={{ __html: renderMarkdown(msg.content, resolveDealId) }} />
+            {msg.actionsLoading && (
+              <div className="ceo-act-loading">Preparando ações sugeridas…</div>
+            )}
             {msg.actions && msg.actions.length > 0 && (
               <CeoActionCards
                 actions={msg.actions}
@@ -834,8 +844,34 @@ export function CeoChat({ pageData }: Props) {
     role: 'user' | 'assistant',
     content: string,
     actions?: ProposedCeoAction[],
+    actionsLoading = false,
+  ): string {
+    const id = uid();
+    setMessages((prev) => [...prev, { id, role, content, actions, actionsLoading }]);
+    return id;
+  }
+
+  function hydrateActionsForMessage(
+    msgId: string,
+    userQuestion: string,
+    assistantReply: string,
+    provider: AiProvider,
   ) {
-    setMessages((prev) => [...prev, { id: uid(), role, content, actions }]);
+    void proposeCeoActions(userQuestion, assistantReply, provider)
+      .then(({ actions }) => {
+        setMessages((prev) =>
+          prev.map((m) =>
+            m.id === msgId
+              ? { ...m, actionsLoading: false, actions: actions.length > 0 ? actions : undefined }
+              : m,
+          ),
+        );
+      })
+      .catch(() => {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === msgId ? { ...m, actionsLoading: false } : m)),
+        );
+      });
   }
 
   function applyQuotaFromResult(result: { aiUsed: number; aiLimit: number }) {
@@ -845,19 +881,30 @@ export function CeoChat({ pageData }: Props) {
 
   function runBriefing() {
     setMessages([]);
+    const provider = aiProviderRef.current;
     startTransition(async () => {
       try {
-        const result = await askCeo([], 'briefing', null, aiProviderRef.current);
+        const result = await askCeo([], 'briefing', null, provider);
         if ('error' in result) {
           addMessage('assistant', result.error);
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage('assistant', result.content, result.actions);
+          const msgId = addMessage('assistant', result.content, result.actions, true);
           applyQuotaFromResult(result);
+          hydrateActionsForMessage(
+            msgId,
+            'Gerar briefing executivo e propor ações concretas de maior impacto na carteira.',
+            result.content,
+            provider,
+          );
         }
-      } catch {
-        addMessage('assistant', 'Não foi possível gerar a resposta agora. Tente novamente em instantes.');
+      } catch (err) {
+        console.error('[ceo] runBriefing failed:', err);
+        addMessage(
+          'assistant',
+          'A resposta demorou mais que o limite do servidor (tempo limite). Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
+        );
       }
     });
   }
@@ -922,6 +969,7 @@ export function CeoChat({ pageData }: Props) {
   function sendMessage(text: string, focus: ChipFocus = null) {
     if (!text.trim() || isPending || quotaExceeded) return;
     const userMsg = text.trim();
+    const provider = aiProviderRef.current;
     setInput('');
     addMessage('user', userMsg);
     const history = getHistory();
@@ -931,18 +979,23 @@ export function CeoChat({ pageData }: Props) {
           [...history, { role: 'user', content: userMsg }],
           'chat',
           focus,
-          aiProviderRef.current,
+          provider,
         );
         if ('error' in result) {
           addMessage('assistant', result.error);
         } else if (!result.content.trim()) {
           addMessage('assistant', 'A IA não retornou conteúdo. Tente novamente ou alterne o agente.');
         } else {
-          addMessage('assistant', result.content, result.actions);
+          const msgId = addMessage('assistant', result.content, result.actions, true);
           applyQuotaFromResult(result);
+          hydrateActionsForMessage(msgId, userMsg, result.content, provider);
         }
-      } catch {
-        addMessage('assistant', 'Não foi possível gerar a resposta agora. Tente novamente em instantes.');
+      } catch (err) {
+        console.error('[ceo] sendMessage failed:', err);
+        addMessage(
+          'assistant',
+          'A resposta demorou mais que o limite do servidor (tempo limite). Tente novamente ou alterne o agente (Nexus ↔ Quantum).',
+        );
       }
     });
     if (inputRef.current) inputRef.current.style.height = 'auto';

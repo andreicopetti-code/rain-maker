@@ -128,8 +128,8 @@ function parseRetrySeconds(message: string): number | null {
   return Math.ceil(parseFloat(match[1])) + 1;
 }
 
-/** Mensagens amigáveis — não expor nomes técnicos de API ao usuário. */
-function toUserFacingAiError(raw: string): string {
+/** Mensagens amigáveis — não expor chaves/segredos, mas incluir código curto em erros inesperados. */
+function toUserFacingAiError(raw: string, codeHint?: string): string {
   const msg = raw.toLowerCase();
 
   if (msg.includes('rate limit') || msg.includes('rate_limit') || msg.includes('tokens per minute') || msg.includes('tpm')) {
@@ -149,7 +149,7 @@ function toUserFacingAiError(raw: string): string {
   if (msg.includes('deepseek_api_key')) {
     return 'A chave da IA Quantum (DeepSeek) não está configurada no servidor. Configure DEEPSEEK_API_KEY ou use Nexus.';
   }
-  if (msg.includes('groq') || msg.includes('proxy-ai') || msg.includes('groq_api_key') || msg.includes('deepseek')) {
+  if (msg.includes('groq_api_key') || msg.includes('proxy-ai')) {
     return 'O RainMaker IA está temporariamente indisponível. Tente novamente em alguns minutos.';
   }
   if (msg.includes('quota') || msg.includes('limit_reached')) {
@@ -158,6 +158,9 @@ function toUserFacingAiError(raw: string): string {
   if (msg.includes('sessão') || msg.includes('session') || msg.includes('autenticado')) {
     return 'Sua sessão expirou. Faça login novamente para continuar.';
   }
+  if (msg.includes('timeout') || msg.includes('abort')) {
+    return 'A IA demorou mais que o esperado para responder. Tente novamente ou alterne o agente (Nexus ↔ Quantum).';
+  }
   if (msg.includes('network') || msg.includes('fetch') || msg.includes('conexão') || msg.includes('conectar')) {
     return 'Não foi possível conectar ao RainMaker IA. Verifique sua internet e tente novamente.';
   }
@@ -165,7 +168,9 @@ function toUserFacingAiError(raw: string): string {
     return 'A IA não retornou conteúdo. Tente novamente ou alterne o agente (Nexus ↔ Quantum).';
   }
 
-  return 'Não foi possível gerar a resposta agora. Tente novamente em instantes.';
+  return codeHint
+    ? `Não foi possível gerar a resposta agora (${codeHint}). Tente novamente ou alterne o agente (Nexus ↔ Quantum).`
+    : 'Não foi possível gerar a resposta agora. Tente novamente em instantes.';
 }
 
 type ProxyAiOptions = {
@@ -173,6 +178,7 @@ type ProxyAiOptions = {
   model?: string;
   maxTokens?: number;
   responseFormat?: Record<string, unknown>;
+  timeoutMs?: number;
 };
 
 type ProxyAiCallResult =
@@ -189,6 +195,7 @@ async function callProxyAi(
 ): Promise<ProxyAiCallResult> {
   let lastRaw = '';
   let lastStatus = 500;
+  const timeoutMs = opts.timeoutMs ?? 12000;
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let res: Response;
@@ -200,6 +207,7 @@ async function callProxyAi(
           Authorization: `Bearer ${token}`,
           apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         },
+        signal: AbortSignal.timeout(timeoutMs),
         body: JSON.stringify({
           messages,
           temperature,
@@ -209,12 +217,20 @@ async function callProxyAi(
           ...(opts.responseFormat ? { response_format: opts.responseFormat } : {}),
         }),
       });
-    } catch {
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+      console.error('[ceo] proxy-ai fetch failed:', {
+        provider: opts.provider,
+        model: opts.model,
+        isTimeout,
+        message: err instanceof Error ? err.message : String(err),
+      });
       return {
         ok: false,
-        error: toUserFacingAiError('conexão'),
-        rawError: 'network_error',
-        status: 0,
+        error: toUserFacingAiError(isTimeout ? 'timeout' : 'conexão'),
+        rawError: isTimeout ? 'timeout' : 'network_error',
+        status: isTimeout ? 504 : 0,
       };
     }
 
@@ -237,13 +253,15 @@ async function callProxyAi(
       error: msg.slice(0, 300),
     });
 
+    const codeHint = `HTTP ${res.status}`;
+
     if (msg.includes('GROQ_API_KEY') || msg.includes('DEEPSEEK_API_KEY')) {
-      return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
+      return { ok: false, error: toUserFacingAiError(msg, codeHint), rawError: msg, status: res.status };
     }
 
     // Model unavailable / forbidden / not found → return immediately so fallback switches model
     if (isModelUnavailableError(res.status, msg)) {
-      return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
+      return { ok: false, error: toUserFacingAiError(msg, codeHint), rawError: msg, status: res.status };
     }
 
     const isRateLimit =
@@ -252,17 +270,17 @@ async function callProxyAi(
       /rate[_\s-]?limit|tokens per minute|\btpm\b/i.test(msg);
 
     if (isRateLimit && attempt < maxAttempts) {
-      const retrySec = Math.min(parseRetrySeconds(msg) ?? attempt * 3, 6);
+      const retrySec = Math.min(parseRetrySeconds(msg) ?? attempt * 2, 4);
       await new Promise((resolve) => setTimeout(resolve, retrySec * 1000));
       continue;
     }
 
-    return { ok: false, error: toUserFacingAiError(msg), rawError: msg, status: res.status };
+    return { ok: false, error: toUserFacingAiError(msg, codeHint), rawError: msg, status: res.status };
   }
 
   return {
     ok: false,
-    error: toUserFacingAiError(lastRaw || 'erro desconhecido'),
+    error: toUserFacingAiError(lastRaw || 'erro desconhecido', `HTTP ${lastStatus}`),
     rawError: lastRaw || 'erro desconhecido',
     status: lastStatus,
   };
@@ -710,13 +728,12 @@ export async function askCeo(
     const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/proxy-ai`;
     const temperature =
       mode === 'briefing' ? 0.25 : mode === 'challenge' ? 0.3 : chipFocus ? 0.3 : 0.35;
+    const startedAt = Date.now();
     const resolvedProvider: AiProvider = provider === 'deepseek' ? 'deepseek' : 'groq';
     const analysisModels: readonly string[] =
       resolvedProvider === 'deepseek' ? [DEFAULT_DEEPSEEK_MODEL] : GROQ_ANALYSIS_MODELS;
-    const actionModels: readonly string[] =
-      resolvedProvider === 'deepseek' ? [DEFAULT_DEEPSEEK_MODEL] : GROQ_ACTION_MODELS;
 
-    // ── Call 1: Clean narrative executive analysis (with automatic model fallback) ──
+    // ── Call 1 ONLY: Fast, clean executive analysis (action cards load via separate Server Action) ──
     const proxyResult = await callWithModelFallback(
       functionUrl,
       token,
@@ -726,7 +743,8 @@ export async function askCeo(
       {
         provider: resolvedProvider,
         maxTokens: 4096,
-        maxAttemptsPerModel: 2,
+        maxAttemptsPerModel: 1,
+        timeoutMs: 9000,
       },
     );
 
@@ -738,8 +756,8 @@ export async function askCeo(
     let usedModel = proxyResult.model || analysisModels[0];
     let extracted = extractVisibleChoice(data);
 
-    // Retry once (or switch to next Groq model) if content came back empty or leaked English CoT
-    if (!extracted.content || looksLikeReasoningDump(extracted.content)) {
+    // Retry once (switching model) if content came back empty or leaked English CoT
+    if ((!extracted.content || looksLikeReasoningDump(extracted.content)) && Date.now() - startedAt < 6500) {
       const altModels = analysisModels.filter((m) => m !== usedModel);
       const retryModels = altModels.length > 0 ? altModels : [usedModel];
       const retry = await callWithModelFallback(
@@ -748,7 +766,7 @@ export async function askCeo(
         finalMessages,
         retryModels,
         Math.min(temperature + 0.1, 0.55),
-        { provider: resolvedProvider, maxTokens: 4096, maxAttemptsPerModel: 1 },
+        { provider: resolvedProvider, maxTokens: 4096, maxAttemptsPerModel: 1, timeoutMs: 8000 },
       );
       if (retry.ok) {
         data = retry.data;
@@ -762,8 +780,8 @@ export async function askCeo(
       return { error: toUserFacingAiError('empty_content') };
     }
 
-    // Auto-continue once when the provider truncated mid-response (finish_reason === 'length')
-    if (extracted.finishReason === 'length') {
+    // Auto-continue once when the provider truncated mid-response (only if enough time budget remains)
+    if (extracted.finishReason === 'length' && Date.now() - startedAt < 5500) {
       const contMessages: ChatMessage[] = [
         ...finalMessages,
         { role: 'assistant', content: rawContent },
@@ -777,6 +795,7 @@ export async function askCeo(
         provider: resolvedProvider,
         model: usedModel,
         maxTokens: 2048,
+        timeoutMs: 7000,
       });
       if (contRes.ok) {
         const contExtracted = extractVisibleChoice(contRes.data);
@@ -788,76 +807,6 @@ export async function askCeo(
 
     const content = groundAiResponse(rawContent, buildDealLinks(opps));
     const usage = data.usage as { prompt_tokens: number; completion_tokens: number } | undefined;
-
-    // ── Call 2: Decoupled structured CRM action proposals (fast model / separate TPM bucket) ──
-    let actions: ProposedCeoAction[] = [];
-    if (mode !== 'challenge' && opps.length > 0) {
-      const lastUserText =
-        mode === 'briefing'
-          ? 'Gerar briefing executivo e propor ações concretas de maior impacto na carteira.'
-          : [...chatHistory].reverse().find((m) => m.role === 'user')?.content ?? '';
-
-      try {
-        const extractorMessages = buildActionExtractorMessages({
-          userQuestion: lastUserText,
-          assistantReply: content,
-          deals: opps,
-          upcomingAppointments: agendaEvents,
-          overdueAppointments: overdueEvents,
-          stageConfig,
-        });
-
-        let actionRes = await callWithModelFallback(
-          functionUrl,
-          token,
-          extractorMessages,
-          actionModels,
-          0.1,
-          {
-            provider: resolvedProvider,
-            maxTokens: 1200,
-            responseFormat: { type: 'json_object' },
-            maxAttemptsPerModel: 1,
-          },
-        );
-
-        let actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
-        if (actionRes.ok && !actionChoice?.content) {
-          const failedModel = actionRes.model;
-          const nextActionModels = actionModels.filter((m) => m !== failedModel);
-          if (nextActionModels.length > 0) {
-            actionRes = await callWithModelFallback(
-              functionUrl,
-              token,
-              extractorMessages,
-              nextActionModels,
-              0.1,
-              {
-                provider: resolvedProvider,
-                maxTokens: 1200,
-                responseFormat: { type: 'json_object' },
-                maxAttemptsPerModel: 1,
-              },
-            );
-            actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
-          }
-        }
-
-        if (actionChoice?.content) {
-          actions = parseStructuredActionsResponse(
-            actionChoice.content,
-            {
-              deals: opps,
-              appointments: [...overdueEvents, ...agendaEvents],
-              stageConfig,
-            },
-            4,
-          );
-        }
-      } catch (err) {
-        console.error('[ceo] action extraction failed (non-fatal):', err);
-      }
-    }
 
     const { error: logError } = await supabase.from('ai_requests').insert({
       organization_id: orgId,
@@ -872,14 +821,115 @@ export async function askCeo(
 
     return {
       content,
-      actions: actions.length > 0 ? actions : undefined,
       usage,
       aiUsed: quota.used,
       aiLimit: quota.limit,
     };
   } catch (err) {
     const raw = err instanceof Error ? err.message : 'Erro desconhecido';
-    return { error: toUserFacingAiError(raw) };
+    console.error('[ceo] askCeo exception:', raw);
+    return { error: toUserFacingAiError(raw, 'server') };
+  }
+}
+
+// ── Decoupled Action Extractor (separate Server Action so Call 1 never times out) ─
+
+export async function proposeCeoActions(
+  userQuestion: string,
+  assistantReply: string,
+  provider: AiProvider = 'groq',
+): Promise<{ actions: ProposedCeoAction[] }> {
+  try {
+    if (!assistantReply.trim()) return { actions: [] };
+
+    const {
+      supabase,
+      opps,
+      stageConfig,
+      ceoBrainEnabled,
+      agendaEvents,
+      overdueEvents,
+    } = await loadCeoData();
+
+    if (!ceoBrainEnabled || opps.length === 0) return { actions: [] };
+
+    const {
+      data: { user: sessionUser },
+    } = await supabase.auth.getUser();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const token = session?.access_token;
+    if (!sessionUser || !token) return { actions: [] };
+
+    const functionUrl = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/proxy-ai`;
+    const resolvedProvider: AiProvider = provider === 'deepseek' ? 'deepseek' : 'groq';
+    const actionModels: readonly string[] =
+      resolvedProvider === 'deepseek' ? [DEFAULT_DEEPSEEK_MODEL] : GROQ_ACTION_MODELS;
+
+    const extractorMessages = buildActionExtractorMessages({
+      userQuestion,
+      assistantReply,
+      deals: opps,
+      upcomingAppointments: agendaEvents,
+      overdueAppointments: overdueEvents,
+      stageConfig,
+    });
+
+    let actionRes = await callWithModelFallback(
+      functionUrl,
+      token,
+      extractorMessages,
+      actionModels,
+      0.1,
+      {
+        provider: resolvedProvider,
+        maxTokens: 1200,
+        responseFormat: { type: 'json_object' },
+        maxAttemptsPerModel: 1,
+        timeoutMs: 8000,
+      },
+    );
+
+    let actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
+    if (actionRes.ok && !actionChoice?.content) {
+      const failedModel = actionRes.model;
+      const nextActionModels = actionModels.filter((m) => m !== failedModel);
+      if (nextActionModels.length > 0) {
+        actionRes = await callWithModelFallback(
+          functionUrl,
+          token,
+          extractorMessages,
+          nextActionModels,
+          0.1,
+          {
+            provider: resolvedProvider,
+            maxTokens: 1200,
+            responseFormat: { type: 'json_object' },
+            maxAttemptsPerModel: 1,
+            timeoutMs: 7000,
+          },
+        );
+        actionChoice = actionRes.ok ? extractVisibleChoice(actionRes.data) : null;
+      }
+    }
+
+    if (!actionChoice?.content) return { actions: [] };
+
+    const actions = parseStructuredActionsResponse(
+      actionChoice.content,
+      {
+        deals: opps,
+        appointments: [...overdueEvents, ...agendaEvents],
+        stageConfig,
+      },
+      4,
+    );
+
+    return { actions };
+  } catch (err) {
+    console.error('[ceo] proposeCeoActions failed (non-fatal):', err);
+    return { actions: [] };
   }
 }
 
