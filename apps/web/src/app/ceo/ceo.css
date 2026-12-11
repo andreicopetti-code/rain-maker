@@ -1301,3 +1301,36 @@
 .ceo-act-btn--link:hover {
   text-decoration: underline;
 }
+
+@media (max-width: 899px) {
+  .ceo-command-bar,
+  .ceo-messages,
+  .ceo-input-area,
+  .ceo-act-card,
+  .ceo-pilot,
+  .ceo-pilot-nav {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .ceo-pilot-nav {
+    overflow-x: auto;
+  }
+
+  .ceo-act-deal,
+  .ceo-act-title,
+  .ceo-proactive-btn,
+  .ceo-proactive-btn-sub {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .ceo-act-deal {
+    margin-left: 0;
+  }
+
+  .ceo-act-btn--link {
+    margin-left: 0;
+  }
+}

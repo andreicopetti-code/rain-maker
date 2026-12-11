@@ -965,10 +965,33 @@
   }
 
   .email-toast {
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
     right: 12px;
     left: 12px;
     max-width: none;
+  }
+
+  .email-compose-overlay.open,
+  .gmail-setup-overlay.open {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .email-compose-modal,
+  .gmail-setup-modal {
+    width: 100%;
+    max-width: 100%;
+    max-height: min(92dvh, var(--app-shell-height, 92dvh));
+    border-radius: 16px 16px 0 0;
+  }
+
+  .email-compose-footer {
+    min-width: 0;
+  }
+
+  .email-compose-from {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .emails-page {

@@ -27,6 +27,11 @@ export function backgroundPrefetchEnabled() {
   return prefetchEnabled;
 }
 
+/** Um arrasto (rolagem) não pode virar clique e trocar de aba. */
+export function pointerMovedPastTap(dx: number, dy: number, slop = 14) {
+  return dx * dx + dy * dy > slop * slop;
+}
+
 export function routePathname(path: string) {
   try {
     const url = new URL(path, 'http://rainmaker.local');

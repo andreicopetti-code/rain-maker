@@ -1338,4 +1338,35 @@
   .dash-metas-grid {
     grid-template-columns: 1fr;
   }
+
+  .dashboard-page,
+  .dash-root,
+  .dash-body,
+  .dash-card,
+  .dash-hero {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dash-toolbar-left,
+  .dash-toolbar-right,
+  .dash-period-toggle {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .dash-metas-overlay {
+    z-index: 240;
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .dash-metas-modal {
+    width: 100%;
+    max-height: min(92dvh, var(--app-shell-height, 92dvh));
+    border-radius: 16px 16px 0 0;
+    overflow-y: auto;
+    box-sizing: border-box;
+  }
 }

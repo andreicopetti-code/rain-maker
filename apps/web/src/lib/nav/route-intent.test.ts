@@ -5,6 +5,7 @@ import {
   decideRouteLock,
   onFallbackPath,
   onFallbackTimeout,
+  pointerMovedPastTap,
   routeChangeIsAllowed,
   type FallbackClock,
 } from './route-intent.ts';
@@ -45,6 +46,13 @@ test('o gesto autoriza só a aba pedida', () => {
   assert.equal(routeChangeIsAllowed('/agenda?x=1', 1_100), true);
   assert.equal(routeChangeIsAllowed('/emails', 1_100), false);
   assert.equal(routeChangeIsAllowed('/agenda', 7_000), false);
+});
+
+test('rolar o dedo não conta como toque', () => {
+  assert.equal(pointerMovedPastTap(2, 3), false);
+  assert.equal(pointerMovedPastTap(0, 14), false);
+  assert.equal(pointerMovedPastTap(10, 10), true);
+  assert.equal(pointerMovedPastTap(0, 15), true);
 });
 
 test('clique e redirecionamento de sessão seguem para a nova rota', () => {

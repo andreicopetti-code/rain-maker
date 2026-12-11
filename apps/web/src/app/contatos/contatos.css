@@ -495,4 +495,16 @@
     height: 40px;
     font-size: 12px;
   }
+
+  .contacts-page,
+  .contacts-panel,
+  .contacts-toolbar {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .contacts-search {
+    width: min(220px, 70vw);
+    min-width: 0;
+  }
 }

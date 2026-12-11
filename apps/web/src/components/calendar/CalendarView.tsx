@@ -8,6 +8,7 @@ import {
   deleteCalendarEvent,
 } from '@/app/agenda/actions';
 import { CalendarEventModal, type CalendarCreateSeed } from './CalendarEventModal';
+import { OverlayPortal } from '@/components/ui/OverlayPortal';
 import { APPOINTMENT_TIPOS } from '@/components/board/types';
 import { AppointmentTipoIcon } from '@/components/board/AppointmentTipoIcon';
 import { getApptDisplay, apptTipoStyle } from '@/lib/appointments/display';
@@ -88,21 +89,23 @@ function EventChip({
   dragging,
   onDragStart,
   onDragEnd,
+  draggable = true,
 }: {
   ev: CalendarEvent;
   onClick: () => void;
   dragging?: boolean;
   onDragStart: (e: React.DragEvent, ev: CalendarEvent) => void;
   onDragEnd: () => void;
+  draggable?: boolean;
 }) {
   const display = getApptDisplay(ev.tipo, ev.scheduled_at, ev.done);
   return (
     <div
       role="button"
       tabIndex={0}
-      draggable
-      onDragStart={(e) => onDragStart(e, ev)}
-      onDragEnd={onDragEnd}
+      draggable={draggable}
+      onDragStart={draggable ? (e) => onDragStart(e, ev) : undefined}
+      onDragEnd={draggable ? onDragEnd : undefined}
       onClick={(e) => { e.stopPropagation(); if (dragging) return; onClick(); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -111,8 +114,8 @@ function EventChip({
           onClick();
         }
       }}
-      title={`${ev.title} · Arraste para outro dia`}
-      className={`cal-event-chip ${display.statusClass} appt-chip--with-bar${dragging ? ' is-dragging' : ''}`}
+      title={draggable ? `${ev.title} · Arraste para outro dia` : ev.title}
+      className={`cal-event-chip ${display.statusClass} appt-chip--with-bar${dragging ? ' is-dragging' : ''}${draggable ? '' : ' cal-event-chip--static'}`}
       style={{
         ...apptTipoStyle(display.tipoAccent),
         cursor: 'grab',
@@ -187,7 +190,10 @@ export function CalendarView({
   useEffect(() => {
     if (!expandDay) return;
     function onPointerDown(e: MouseEvent) {
-      if (expandRef.current && !expandRef.current.contains(e.target as Node)) {
+      const target = e.target;
+      if (!(target instanceof Node)) return;
+      if (target instanceof Element && target.closest('.cal-mobile-day-root, .overlay')) return;
+      if (expandRef.current && !expandRef.current.contains(target)) {
         setExpandDay(null);
       }
     }
@@ -314,6 +320,7 @@ export function CalendarView({
       dragging: draggingId === ev.id,
       onDragStart: handleChipDragStart,
       onDragEnd: handleChipDragEnd,
+      draggable: !isMobile,
     };
   }
 
@@ -417,6 +424,15 @@ export function CalendarView({
     ));
     return map;
   }, [filteredEvents]);
+
+  const mobileDayEvents = isMobile && expandDay ? eventsByDate.get(expandDay) ?? [] : [];
+  const mobileDayLabel = expandDay
+    ? new Date(`${expandDay}T12:00:00`).toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: '2-digit',
+        month: 'short',
+      })
+    : '';
 
   /* ── MONTH VIEW ─────────────────────────────────────────────────────── */
   const monthGrid = useMemo(() => {
@@ -613,7 +629,7 @@ export function CalendarView({
       </div>
 
       {/* ── Week-days header ── */}
-      {view !== 'lista' ? (
+      {view === 'mes' ? (
         <div className="cal-weekdays">
           {WEEK_DAYS.map((d) => (
             <div key={d} className="cal-weekday">{d}</div>
@@ -638,49 +654,63 @@ export function CalendarView({
                 ref={isExpanded ? expandRef : undefined}
                 className={`cal-cell${isToday ? ' today' : ''}${!isCurrentMonth ? ' other-month' : ''}${isExpanded ? ' is-expanded' : ''}${dropDate === key ? ' drop-target' : ''}`}
                 data-cal-date={key}
-                onClick={() => handleDayClick(key)}
+                onClick={() => {
+                  if (isMobile && dayEvents.length > 0) {
+                    setExpandDay(key);
+                    return;
+                  }
+                  handleDayClick(key);
+                }}
                 onDragOver={(e) => handleDayDragOver(e, key)}
                 onDragLeave={(e) => handleDayDragLeave(e, key)}
                 onDrop={(e) => handleDayDrop(e, key)}
               >
                 <div className={`cal-day-num${isToday ? ' today' : ''}`}>{date.getDate()}</div>
-                <div className="cal-cell-events">
-                  {visible.map((ev) => (
-                    <EventChip key={ev.id} {...eventChipProps(ev)} />
-                  ))}
-                </div>
-                {overflow > 0 && !isExpanded && (
-                  <button
-                    type="button"
-                    className="cal-overflow-btn"
-                    onClick={(e) => { e.stopPropagation(); setExpandDay(key); }}
-                  >
-                    +{overflow} mais
-                  </button>
-                )}
-                {isExpanded && (
-                  <div
-                    className="cal-day-popover"
-                    role="dialog"
-                    aria-label={`Compromissos de ${date.getDate()}`}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="cal-day-popover-head">
-                      <div className={`cal-day-num${isToday ? ' today' : ''}`}>{date.getDate()}</div>
-                      <button
-                        type="button"
-                        className="cal-overflow-btn"
-                        onClick={(e) => { e.stopPropagation(); setExpandDay(null); }}
-                      >
-                        Menos ▲
-                      </button>
-                    </div>
-                    <div className="cal-day-popover-list">
-                      {dayEvents.map((ev) => (
+                {isMobile ? (
+                  dayEvents.length > 0 ? (
+                    <span className="cal-mobile-count">{dayEvents.length}</span>
+                  ) : null
+                ) : (
+                  <>
+                    <div className="cal-cell-events">
+                      {visible.map((ev) => (
                         <EventChip key={ev.id} {...eventChipProps(ev)} />
                       ))}
                     </div>
-                  </div>
+                    {overflow > 0 && !isExpanded && (
+                      <button
+                        type="button"
+                        className="cal-overflow-btn"
+                        onClick={(e) => { e.stopPropagation(); setExpandDay(key); }}
+                      >
+                        +{overflow} mais
+                      </button>
+                    )}
+                    {isExpanded && (
+                      <div
+                        className="cal-day-popover"
+                        role="dialog"
+                        aria-label={`Compromissos de ${date.getDate()}`}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="cal-day-popover-head">
+                          <div className={`cal-day-num${isToday ? ' today' : ''}`}>{date.getDate()}</div>
+                          <button
+                            type="button"
+                            className="cal-overflow-btn"
+                            onClick={(e) => { e.stopPropagation(); setExpandDay(null); }}
+                          >
+                            Menos ▲
+                          </button>
+                        </div>
+                        <div className="cal-day-popover-list">
+                          {dayEvents.map((ev) => (
+                            <EventChip key={ev.id} {...eventChipProps(ev)} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             );
@@ -786,6 +816,35 @@ export function CalendarView({
           })}
         </div>
       )}
+
+      <OverlayPortal open={isMobile && view === 'mes' && Boolean(expandDay)}>
+        <div className="cal-mobile-day-root">
+          <button
+            type="button"
+            className="cal-mobile-day-backdrop"
+            aria-label="Fechar dia"
+            onClick={() => setExpandDay(null)}
+          />
+          <div className="cal-mobile-day-sheet" role="dialog" aria-label={`Compromissos de ${mobileDayLabel}`}>
+            <div className="cal-mobile-day-head">
+              <h3>{mobileDayLabel}</h3>
+              <button type="button" className="cal-mobile-day-close" onClick={() => setExpandDay(null)}>
+                Fechar
+              </button>
+            </div>
+            <div className="cal-mobile-day-list">
+              {mobileDayEvents.length === 0 ? (
+                <p className="cal-lista-empty">Sem compromissos</p>
+              ) : (
+                mobileDayEvents.map((ev) => <EventChip key={ev.id} {...eventChipProps(ev)} />)
+              )}
+            </div>
+            <button type="button" className="btn-primary" onClick={() => openCreate(expandDay ?? '')}>
+              + Novo compromisso
+            </button>
+          </div>
+        </div>
+      </OverlayPortal>
 
       {/* ── Modal ── */}
       {modalOpen && (
