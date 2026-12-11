@@ -11,7 +11,7 @@ import {
   PRECOS_TRUST_BAND,
 } from './home-copy';
 import type { PrecosPlanCopy } from './precos/precos-copy';
-import { APP_LOGO_PATH, APP_NAME, APP_TAGLINE } from '@/lib/brand';
+import { APP_LOGO_WORDMARK_PATH, APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import './home.css';
 
 function PlanCard({ plan }: { plan: PrecosPlanCopy }) {
@@ -60,12 +60,14 @@ export default function Home() {
     <div className="home-page">
       <header className="home-header">
         <Link href="/" className="home-logo">
-          <div className="home-logo-icon">
-            <Image src={APP_LOGO_PATH} alt={APP_NAME} width={36} height={36} priority />
-          </div>
-          <span className="home-logo-text">
-            Rain<span>Maker</span>
-          </span>
+          <Image
+            className="home-logo-wordmark"
+            src={APP_LOGO_WORDMARK_PATH}
+            alt={APP_NAME}
+            width={1600}
+            height={378}
+            priority
+          />
         </Link>
         <nav className="home-nav" aria-label="Navegação principal">
           <Link href="/precos" className="home-link">

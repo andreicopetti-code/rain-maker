@@ -18,4 +18,6 @@ export const APP_EMAIL_FROM =
   'RainMaker <noreply@rainmaker.ia.br>';
 export const APP_LOGO_PATH = '/logo.png';
 export const APP_LOGO_WORDMARK_PATH = '/logo-wordmark.png';
+/** Mesma marca horizontal, com “Maker” claro para o cabeçalho escuro. */
+export const APP_LOGO_WORDMARK_ON_DARK_PATH = '/logo-wordmark-on-dark.png';
 export const APP_LOGO_VERTICAL_PATH = '/logo-vertical.png';

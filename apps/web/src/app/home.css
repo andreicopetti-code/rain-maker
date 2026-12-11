@@ -21,27 +21,13 @@
 .home-logo {
   display: flex;
   align-items: center;
-  gap: 10px;
   text-decoration: none;
   color: inherit;
 }
 
-.home-logo-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.home-logo-text {
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.home-logo-text span {
-  color: #2563eb;
+.home-logo-wordmark {
+  height: 34px;
+  width: auto;
 }
 
 .home-nav {

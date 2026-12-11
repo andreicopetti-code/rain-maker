@@ -15,7 +15,7 @@ import {
   PRECOS_VALUE_PROPS,
   type PrecosPlanCopy,
 } from './precos-copy';
-import { APP_LOGO_PATH, APP_NAME } from '@/lib/brand';
+import { APP_LOGO_WORDMARK_PATH, APP_NAME } from '@/lib/brand';
 import './precos.css';
 
 function PlanCard({ plan }: { plan: PrecosPlanCopy }) {
@@ -95,12 +95,14 @@ export default function PrecosPage() {
     <div className="precos-page">
       <header className="precos-header">
         <Link href="/" className="precos-logo">
-          <div className="precos-logo-icon">
-            <Image src={APP_LOGO_PATH} alt={APP_NAME} width={34} height={34} priority />
-          </div>
-          <span className="precos-logo-text">
-            Rain<span>Maker</span>
-          </span>
+          <Image
+            className="precos-logo-wordmark"
+            src={APP_LOGO_WORDMARK_PATH}
+            alt={APP_NAME}
+            width={1600}
+            height={378}
+            priority
+          />
         </Link>
         <div className="precos-header-actions">
           <Link href="/login" className="precos-link">Entrar</Link>

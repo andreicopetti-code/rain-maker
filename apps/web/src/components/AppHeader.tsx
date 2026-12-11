@@ -18,7 +18,13 @@ import {
 } from '@/components/mobile/nav-icons';
 import { UserMenu } from '@/components/UserMenu';
 import { useTheme } from '@/components/ThemeProvider';
-import { APP_AI_NAME, APP_AI_NAV_LABEL, APP_LOGO_PATH, APP_NAME } from '@/lib/brand';
+import {
+  APP_AI_NAME,
+  APP_AI_NAV_LABEL,
+  APP_LOGO_WORDMARK_ON_DARK_PATH,
+  APP_LOGO_WORDMARK_PATH,
+  APP_NAME,
+} from '@/lib/brand';
 
 export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
   const nav = usePathname();
@@ -34,12 +40,22 @@ export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
       <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
-        <div className="logo-icon">
-          <Image src={APP_LOGO_PATH} alt="" width={40} height={40} priority />
-        </div>
-        <span className="logo-text">
-          Rain<span>Maker</span>
-        </span>
+        <Image
+          className="logo-wordmark logo-wordmark--light"
+          src={APP_LOGO_WORDMARK_PATH}
+          alt=""
+          width={1600}
+          height={378}
+          priority
+        />
+        <Image
+          className="logo-wordmark logo-wordmark--dark"
+          src={APP_LOGO_WORDMARK_ON_DARK_PATH}
+          alt=""
+          width={1600}
+          height={378}
+          priority
+        />
       </Link>
 
       <nav className="header-nav" role="navigation" aria-label="Navegação principal">

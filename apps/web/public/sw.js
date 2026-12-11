@@ -1,6 +1,6 @@
 /* RainMaker — SW mínimo: assets estáticos + fallback offline.
  * Não cacheia HTML/RSC autenticado (evita sessões stale). */
-const CACHE_VERSION = 'rm-sw-v1';
+const CACHE_VERSION = 'rm-sw-v2';
 const PRECACHE = [
   '/offline.html',
   '/manifest.webmanifest',
