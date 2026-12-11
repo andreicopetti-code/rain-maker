@@ -94,23 +94,44 @@ body {
   flex-shrink: 0;
 }
 
-.logo { display: flex; align-items: center; gap: 9px; flex-shrink: 0; text-decoration: none; }
-.logo-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
-.logo-icon img { width: 40px; height: 40px; object-fit: cover; }
-.logo-text { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1; }
-.logo-text span { color: var(--blue); }
+.logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; }
 
-/* Auth cards — logo vertical da marca, sem estilos extras */
-.auth-brand-logo {
-  display: block;
-  margin: 0 auto;
-  width: 168px;
-  height: auto;
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  min-width: 0;
 }
-@media (min-width: 640px) {
-  .auth-brand-logo {
-    width: 196px;
-  }
+.brand-lockup-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.brand-lockup-name {
+  font-family: var(--font-futura), "Futura Md BT", sans-serif;
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0;
+  font-synthesis: none;
+  white-space: nowrap;
+}
+.brand-lockup-rain { color: #0c81ff; }
+.brand-lockup-maker { color: #111111; }
+[data-theme="dark"] .header .brand-lockup-maker { color: #f8fafc; }
+
+.brand-lockup--stacked {
+  flex-direction: column;
+  gap: 12px;
+}
+.brand-lockup--stacked .brand-lockup-mark {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+}
+.brand-lockup--stacked .brand-lockup-name {
+  font-size: 32px;
 }
 
 .header-nav {
@@ -693,15 +714,13 @@ body {
     display: none;
   }
 
-  .logo-text {
-    font-size: 16px;
+  .header .brand-lockup-mark {
+    width: 30px;
+    height: 30px;
   }
 
-  .logo-icon,
-  .logo-icon img {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+  .header .brand-lockup-name {
+    font-size: 18px;
   }
 
   .header-actions .btn-theme-toggle {
@@ -969,6 +988,19 @@ body {
     background: var(--blue-bg);
     color: var(--blue-dark);
     border-color: transparent;
+  }
+
+  .mobile-tab:has(.btn-nav-pending-mark),
+  .mobile-more-link:has(.btn-nav-pending-mark) { position: relative; }
+
+  .mobile-tab .btn-nav-pending-mark,
+  .mobile-more-link .btn-nav-pending-mark {
+    width: 16px;
+    height: 2px;
+    bottom: 2px;
+    left: calc(50% - 8px);
+    border-radius: 100px;
+    background: var(--blue);
   }
 
   .mobile-tab-icon {
@@ -1601,35 +1633,27 @@ body {
   }
 }
 
-/* Keep-alive das abas: panes visitados ficam montados; inativos some do layout.
-   Sem transition/animation — troca = corte de visibilidade (sem remount). */
-.app-page-cache-stack {
+/* Só aparece quando o roteador ainda precisa buscar dados ou a tela falha. */
+.app-route-feedback {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text2);
 }
 
-.app-page-cache-pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-}
-
-/* `display:flex` acima venceria o [hidden] do UA — forçar hide nas inativas. */
-.app-page-cache-pane.is-inactive,
-.app-page-cache-pane[hidden] {
-  display: none !important;
-  content-visibility: hidden;
-  pointer-events: none;
+.app-route-retry {
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--blue-dark);
+  padding: 8px 12px;
+  cursor: pointer;
 }
 
 .board-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }

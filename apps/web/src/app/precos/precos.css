@@ -20,35 +20,9 @@
 .precos-logo {
   display: flex;
   align-items: center;
-  gap: 10px;
   color: inherit;
   text-decoration: none;
   flex-shrink: 0;
-}
-
-.precos-logo-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  overflow: hidden;
-  flex-shrink: 0;
-}
-
-.precos-logo-icon img {
-  width: 34px;
-  height: 34px;
-  object-fit: cover;
-}
-
-.precos-logo-text {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  color: var(--text, #0f172a);
-}
-
-.precos-logo-text span {
-  color: var(--blue, #2563eb);
 }
 
 .precos-header-actions {
