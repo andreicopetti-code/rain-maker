@@ -2,13 +2,17 @@
 
 import Link, { useLinkStatus } from 'next/link';
 import type { CSSProperties, MouseEvent, ReactNode } from 'react';
-import { flushSync } from 'react-dom';
-import { usePageCache } from '@/components/AppPageCache';
+import { armNavFallback } from '@/lib/nav/nav-fallback';
 
-function NavPendingMark({ suppress }: { suppress: boolean }) {
+function NavPendingMark() {
   const { pending } = useLinkStatus();
-  if (suppress || !pending) return null;
-  return <span className="btn-nav-pending-mark" aria-hidden />;
+  if (!pending) return null;
+  return (
+    <>
+      <span className="btn-nav-pending-mark" aria-hidden />
+      <span className="sr-only" role="status">Carregando tela…</span>
+    </>
+  );
 }
 
 type HeaderNavLinkProps = {
@@ -18,6 +22,7 @@ type HeaderNavLinkProps = {
   children: ReactNode;
   className?: string;
   style?: CSSProperties;
+  onNavigate?: () => void;
 };
 
 export function HeaderNavLink({
@@ -27,42 +32,28 @@ export function HeaderNavLink({
   children,
   className,
   style,
+  onNavigate,
 }: HeaderNavLinkProps) {
-  const { showCached, instantFromCache, hasCached } = usePageCache();
-
-  function onClick(e: MouseEvent<HTMLAnchorElement>) {
-    // Modificadores = nova aba/janela — deixa o Link nativo.
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+  function onClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
     }
-
-    let hit = false;
-    flushSync(() => {
-      hit = showCached(href);
-    });
-
-    // Pane já montado: troca visual já pintou — NÃO dispare soft nav/RSC.
-    // pushState só alinha a URL; árvore React permanece congelada.
-    if (hit || hasCached(href)) {
-      e.preventDefault();
-      if (typeof window !== 'undefined' && window.location.pathname !== href) {
-        window.history.pushState({ rmTab: href }, '', href);
-      }
-    }
+    armNavFallback(href);
   }
 
   return (
     <Link
       href={href}
-      prefetch
+      prefetch={false}
       onClick={onClick}
+      onNavigate={onNavigate}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}
       className={`btn-nav${active ? ' active' : ''}${className ? ` ${className}` : ''}`}
       style={style}
     >
       {children}
-      <NavPendingMark suppress={instantFromCache || hasCached(href)} />
+      <NavPendingMark />
     </Link>
   );
 }

@@ -1,0 +1,109 @@
+.ceo-pilot-nav {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.ceo-pilot-nav button,
+.ceo-pilot button:not([class^='ceo-act-']) {
+  padding: 8px 12px;
+  min-height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  background: var(--surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ceo-pilot-nav button[aria-pressed='true'] {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.ceo-pilot-chat {
+  min-height: 0;
+  flex: 1 1 0;
+}
+
+.ceo-pilot-chat[hidden],
+.ceo-pilot[hidden] {
+  display: none;
+}
+
+.ceo-pilot {
+  min-height: 0;
+  flex: 1 1 0;
+  overflow: auto;
+  padding: 16px clamp(12px, 3vw, 40px) 28px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ceo-pilot-hero,
+.ceo-pilot-section,
+.ceo-pilot-status {
+  max-width: 1050px;
+  margin: 0 auto;
+}
+
+.ceo-pilot-hero { padding: 8px 0 0; }
+.ceo-pilot-hero button { margin: 4px 0 8px; }
+.ceo-pilot-section { padding-top: 16px; }
+.ceo-pilot h1 { margin: 2px 0 4px; font-size: clamp(24px, 4vw, 32px); line-height: 1.2; }
+.ceo-pilot h2 { margin: 0 0 8px; font-size: 19px; }
+.ceo-pilot h3 { margin: 6px 0; font-size: 17px; }
+.ceo-pilot p { margin: 0 0 8px; }
+.ceo-pilot a { color: var(--blue); text-decoration: underline; }
+.ceo-pilot-kicker { color: var(--blue); font-size: 13px; font-weight: 700; }
+.ceo-pilot-evidence { color: var(--text2); }
+.ceo-pilot [role='alert'] { color: var(--red); }
+
+.ceo-pilot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.ceo-pilot-card,
+.ceo-pilot-list {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.ceo-pilot-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ceo-pilot-form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.ceo-pilot-form-fields { display: grid; gap: 8px; }
+.ceo-pilot-form label { display: grid; gap: 4px; min-width: 0; font-weight: 600; }
+.ceo-pilot-form input,
+.ceo-pilot-form select {
+  width: 100%;
+  min-height: 38px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+}
+.ceo-pilot-form button.ceo-pilot-primary { justify-self: start; color: var(--blue); border-color: var(--blue); }
+.ceo-pilot button:disabled { opacity: 0.6; cursor: default; }
+.ceo-pilot-list { list-style: none; margin: 0; }
+.ceo-pilot-list li + li { border-top: 1px solid var(--border); margin-top: 8px; padding-top: 8px; }

@@ -226,6 +226,30 @@
     min-height: 44px;
     white-space: normal;
   }
+
+  .settings-page,
+  .settings-body,
+  .settings-section {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .settings-team-item,
+  .settings-team-pending-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .settings-team-item > div,
+  .settings-team-name,
+  .settings-team-email,
+  .settings-team-pending-info,
+  .settings-team-pending-email {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
 }
 
 .settings-section {
@@ -732,4 +756,11 @@
 .settings-team-expires {
   font-size: 11px;
   color: var(--text3);
+}
+
+@media (max-width: 899px) {
+  .settings-team-pending-info {
+    min-width: 0;
+    flex-basis: 100%;
+  }
 }

@@ -151,34 +151,71 @@ export async function getCalendarEvents(
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const sb = supabase as any;
-  const [rangeRes, overdueRes] = await Promise.all([
+  const plainSelect = 'id, tipo, title, scheduled_at, done, note, location, is_standalone, opportunity_id, created_by';
+  const embeddedSelect = `${plainSelect}, opportunity:opportunities(title, stage, owner_id, contact:contacts(name, company, phone))`;
+
+  const loadWindow = (columns: string) => Promise.all([
     sb
       .from('appointments')
-      .select('id, tipo, title, scheduled_at, done, note, location, is_standalone, opportunity_id, created_by')
+      .select(columns)
       .eq('organization_id', org.organization_id)
       .gte('scheduled_at', from)
       .lte('scheduled_at', to)
       .order('scheduled_at', { ascending: true }),
-    // Undone appointments before today (may be outside the visible month window)
     sb
       .from('appointments')
-      .select('id, tipo, title, scheduled_at, done, note, location, is_standalone, opportunity_id, created_by')
+      .select(columns)
       .eq('organization_id', org.organization_id)
       .eq('done', false)
       .lt('scheduled_at', todayStart)
       .order('scheduled_at', { ascending: true }),
   ]);
 
-  const byId = new Map<string, ApptRow>();
-  for (const r of (rangeRes.data ?? []) as ApptRow[]) byId.set(r.id, r);
-  for (const r of (overdueRes.data ?? []) as ApptRow[]) byId.set(r.id, r);
+  let [rangeRes, overdueRes] = await loadWindow(embeddedSelect);
+  let usedEmbed = !rangeRes.error && !overdueRes.error;
+  if (!usedEmbed) {
+    [rangeRes, overdueRes] = await loadWindow(plainSelect);
+    usedEmbed = false;
+  }
+
+  type AgendaRow = ApptRow & {
+    opportunity?: {
+      title: string;
+      stage: string;
+      owner_id: string;
+      contact: { name: string | null; company: string | null; phone: string | null } | { name: string | null; company: string | null; phone: string | null }[] | null;
+    } | null;
+  };
+
+  const byId = new Map<string, AgendaRow>();
+  for (const r of (rangeRes.data ?? []) as AgendaRow[]) byId.set(r.id, r);
+  for (const r of (overdueRes.data ?? []) as AgendaRow[]) byId.set(r.id, r);
   const rows = [...byId.values()];
   if (rows.length === 0) return [];
 
-  const oppIds = [...new Set(
-    rows.map((r) => r.opportunity_id).filter(Boolean) as string[],
-  )];
-  const oppMap = await loadOppMap(supabase, oppIds);
+  const oppMap = new Map<string, OppInfo>();
+  if (usedEmbed) {
+    for (const row of rows) {
+      if (!row.opportunity_id || !row.opportunity || oppMap.has(row.opportunity_id)) continue;
+      const contact = Array.isArray(row.opportunity.contact)
+        ? row.opportunity.contact[0]
+        : row.opportunity.contact;
+      oppMap.set(row.opportunity_id, {
+        title: row.opportunity.title,
+        stage: row.opportunity.stage,
+        owner_id: row.opportunity.owner_id,
+        contactCompany: contact?.company ?? null,
+        contactName: contact?.name ?? null,
+        contactPhone: contact?.phone ?? null,
+      });
+    }
+  } else {
+    const oppIds = [...new Set(
+      rows.map((r) => r.opportunity_id).filter(Boolean) as string[],
+    )];
+    const loaded = await loadOppMap(supabase, oppIds);
+    loaded.forEach((info, id) => oppMap.set(id, info));
+  }
   return mapRows(rows, oppMap);
 }
 

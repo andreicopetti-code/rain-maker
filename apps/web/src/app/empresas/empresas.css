@@ -775,7 +775,7 @@
 
   .cnpj-card-actions {
     width: 100%;
-    flex-direction: row;
+    flex-direction: column;
     align-items: stretch;
     justify-content: stretch;
     gap: 8px;
@@ -783,12 +783,11 @@
 
   .cnpj-action-btn {
     min-height: 44px;
-    flex: 1 1 0;
+    width: 100%;
+    flex: 1 1 auto;
     min-width: 0;
     justify-content: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    white-space: normal;
   }
 
   .cnpj-btn-detail {
@@ -797,6 +796,7 @@
   }
 
   .cnpj-toast {
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+    max-width: calc(100% - 24px);
   }
 }

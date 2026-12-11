@@ -94,6 +94,20 @@ export function EmailsView({ data: initialData }: Props) {
     }
   }, [searchParams, showToast]);
 
+  useEffect(() => {
+    if (searchParams.get('compose') !== '1') return;
+    setCompose({
+      title: '✉️ Novo e-mail (rascunho IA)',
+      to: searchParams.get('to') || '',
+      subject: searchParams.get('subject') || '',
+      body: searchParams.get('body') || '',
+      opportunityId: searchParams.get('opportunityId') || '',
+      inReplyTo: null,
+    });
+    setComposeOpen(true);
+    router.replace('/emails', { scroll: false });
+  }, [searchParams, router]);
+
   const selected = useMemo(
     () => messages.find((m) => m.id === selectedId) ?? null,
     [messages, selectedId],

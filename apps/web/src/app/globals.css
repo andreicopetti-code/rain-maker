@@ -94,23 +94,44 @@ body {
   flex-shrink: 0;
 }
 
-.logo { display: flex; align-items: center; gap: 9px; flex-shrink: 0; text-decoration: none; }
-.logo-icon { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
-.logo-icon img { width: 40px; height: 40px; object-fit: cover; }
-.logo-text { font-size: 17px; font-weight: 700; color: var(--text); letter-spacing: -.02em; line-height: 1; }
-.logo-text span { color: var(--blue); }
+.logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; }
 
-/* Auth cards — logo vertical da marca, sem estilos extras */
-.auth-brand-logo {
-  display: block;
-  margin: 0 auto;
-  width: 168px;
-  height: auto;
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  min-width: 0;
 }
-@media (min-width: 640px) {
-  .auth-brand-logo {
-    width: 196px;
-  }
+.brand-lockup-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.brand-lockup-name {
+  font-family: var(--font-futura), "Futura Md BT", sans-serif;
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0;
+  font-synthesis: none;
+  white-space: nowrap;
+}
+.brand-lockup-rain { color: #0c81ff; }
+.brand-lockup-maker { color: #111111; }
+[data-theme="dark"] .header .brand-lockup-maker { color: #f8fafc; }
+
+.brand-lockup--stacked {
+  flex-direction: column;
+  gap: 12px;
+}
+.brand-lockup--stacked .brand-lockup-mark {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+}
+.brand-lockup--stacked .brand-lockup-name {
+  font-size: 32px;
 }
 
 .header-nav {
@@ -693,15 +714,13 @@ body {
     display: none;
   }
 
-  .logo-text {
-    font-size: 16px;
+  .header .brand-lockup-mark {
+    width: 30px;
+    height: 30px;
   }
 
-  .logo-icon,
-  .logo-icon img {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+  .header .brand-lockup-name {
+    font-size: 18px;
   }
 
   .header-actions .btn-theme-toggle {
@@ -969,6 +988,19 @@ body {
     background: var(--blue-bg);
     color: var(--blue-dark);
     border-color: transparent;
+  }
+
+  .mobile-tab:has(.btn-nav-pending-mark),
+  .mobile-more-link:has(.btn-nav-pending-mark) { position: relative; }
+
+  .mobile-tab .btn-nav-pending-mark,
+  .mobile-more-link .btn-nav-pending-mark {
+    width: 16px;
+    height: 2px;
+    bottom: 2px;
+    left: calc(50% - 8px);
+    border-radius: 100px;
+    background: var(--blue);
   }
 
   .mobile-tab-icon {
@@ -1601,35 +1633,27 @@ body {
   }
 }
 
-/* Keep-alive das abas: panes visitados ficam montados; inativos some do layout.
-   Sem transition/animation — troca = corte de visibilidade (sem remount). */
-.app-page-cache-stack {
+/* Só aparece quando o roteador ainda precisa buscar dados ou a tela falha. */
+.app-route-feedback {
   flex: 1;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-  position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--text2);
 }
 
-.app-page-cache-pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-}
-
-/* `display:flex` acima venceria o [hidden] do UA — forçar hide nas inativas. */
-.app-page-cache-pane.is-inactive,
-.app-page-cache-pane[hidden] {
-  display: none !important;
-  content-visibility: hidden;
-  pointer-events: none;
+.app-route-retry {
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--blue-dark);
+  padding: 8px 12px;
+  cursor: pointer;
 }
 
 .board-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
@@ -2785,4 +2809,305 @@ body {
   background: var(--blue);
   color: #fff;
   border-color: var(--blue);
+}
+
+/*
+ * Mobile por último: as regras base do modal, da agenda e do formulário
+ * vêm depois do primeiro bloco e, se ficarem por cima, empurram botões
+ * e o mês para fora da tela estreita.
+ */
+@media (max-width: 899px) {
+  .app-shell,
+  .app-shell-content,
+  .app-shell-content > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  html {
+    overflow-x: clip;
+  }
+
+  .header {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .logo {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .header .brand-lockup {
+    min-width: 0;
+    max-width: 42vw;
+  }
+
+  .header .brand-lockup-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .mobile-tab-bar,
+  html[data-shell="mobile"] .mobile-tab-bar {
+    bottom: var(--keyboard-inset, 0px);
+    max-width: 100%;
+  }
+
+  .funnel-fab {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+  }
+
+  .install-app-banner {
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px) + var(--keyboard-inset, 0px));
+    max-width: calc(100% - 24px);
+  }
+
+  html[data-keyboard="open"] .app-shell {
+    padding-bottom: 0;
+  }
+
+  html[data-keyboard="open"] .mobile-tab-bar,
+  html[data-keyboard="open"][data-shell="mobile"] .mobile-tab-bar,
+  html[data-keyboard="open"] .funnel-fab,
+  html[data-keyboard="open"] .install-app-banner {
+    display: none;
+  }
+
+  .subscription-banner {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .subscription-banner-text {
+    overflow-wrap: anywhere;
+  }
+
+  .overlay {
+    align-items: flex-end;
+    justify-content: stretch;
+    padding: 0;
+    z-index: 240;
+    overflow: hidden;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .modal,
+  .lost-reason-modal,
+  .trash-panel {
+    width: 100%;
+    max-width: 100%;
+    max-height: min(92dvh, var(--app-shell-height, 92dvh));
+    border-radius: 16px 16px 0 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .modal-body {
+    overflow-x: hidden;
+  }
+
+  .modal-footer {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .modal-footer .btn-primary,
+  .modal-footer .btn-ghost,
+  .modal-footer .btn-danger {
+    white-space: normal;
+    min-height: 44px;
+  }
+
+  .form-row.cols2 {
+    grid-template-columns: 1fr;
+  }
+
+  .cal-wrap--touch .cal-month-label {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 15px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .cal-wrap--touch .cal-toolbar-nav,
+  .cal-wrap--touch .cal-toolbar-views,
+  .cal-wrap--touch .cal-toolbar-actions {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cal-wrap--touch .cal-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .cal-wrap--touch .cal-person-filter {
+    max-width: 100%;
+    flex: 1 1 120px;
+  }
+
+  .cal-wrap--touch .cal-view-btn,
+  .cal-wrap--touch .cal-today-btn,
+  .cal-wrap--touch .cal-new-event-btn {
+    min-height: 36px;
+  }
+
+  .cal-wrap--touch .cal-grid,
+  .cal-wrap--touch .cal-cell,
+  .cal-wrap--touch .cal-weekdays {
+    min-width: 0;
+  }
+
+  .cal-wrap--touch .cal-week-grid {
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    min-width: 0;
+    width: 100%;
+    border-left: none;
+  }
+
+  .cal-wrap--touch .cal-week-col {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr);
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border-right: none;
+  }
+
+  .cal-wrap--touch .cal-week-events,
+  .cal-wrap--touch .cal-event-chip {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .cal-event-chip--static {
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  .cal-mobile-count {
+    align-self: center;
+    min-width: 18px;
+    height: 18px;
+    margin-top: 2px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: var(--blue-bg);
+    color: var(--blue-dark);
+    font-size: 10px;
+    font-weight: 800;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .cal-mobile-day-root {
+    position: fixed;
+    inset: 0;
+    z-index: 230;
+  }
+
+  .cal-mobile-day-backdrop {
+    position: absolute;
+    inset: 0;
+    border: none;
+    background: rgba(15, 23, 42, 0.45);
+  }
+
+  .cal-mobile-day-sheet {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-height: min(78dvh, var(--app-shell-height, 78dvh));
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 16px 16px 0 0;
+    background: var(--surface);
+    box-sizing: border-box;
+  }
+
+  .cal-mobile-day-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .cal-mobile-day-head h3 {
+    margin: 0;
+    min-width: 0;
+    font-size: 16px;
+    text-transform: capitalize;
+  }
+
+  .cal-mobile-day-close {
+    border: none;
+    background: transparent;
+    color: var(--blue);
+    font: inherit;
+    font-weight: 700;
+    min-height: 44px;
+    cursor: pointer;
+  }
+
+  .cal-mobile-day-list {
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .cal-mobile-day-sheet .btn-primary {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .cal-wrap--touch .cal-pipeline.open {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: 100%;
+    z-index: 180;
+  }
+
+  .cal-wrap--touch .cal-pipeline-item,
+  .cal-wrap--touch .cal-pipeline-content {
+    min-width: 0;
+  }
+}
+
+/* No funil estreito a busca precisa do espaço; o ícone segue na barra. */
+@media (max-width: 420px) {
+  .header--funnel .brand-lockup-name {
+    display: none;
+  }
+
+  .header--funnel .brand-lockup {
+    max-width: none;
+  }
 }

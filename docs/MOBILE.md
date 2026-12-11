@@ -25,13 +25,13 @@ Objetivo: experiência smartphone com paridade funcional de [www.rainmaker.ia.br
 | 5 Dashboard + E-mails | Feito | 1 coluna + lista→detalhe |
 | 6 Config + PWA | Feito | Settings/billing mobile + installável |
 | 7 Hardening | Feito | Inputs 16px iOS, billing no shell, safe-area |
-| Nav perf | Feito | Cache de abas monta só a tela ativa; lock de scroll com contador |
+| Nav perf | Feito | Cache do roteador reutiliza telas visitadas; lock de scroll com contador |
 | Funil→aba | Feito | Sai da etapa atual sem flash em Leads; voltar ao Funil recomeça em Leads |
 | Tab bar estável | Feito | Tab bar `position:fixed` + altura via visualViewport; sem gap branco intermitente |
 | CNPJ actions | Feito | Botões do card empilham/encaixam na largura mobile |
 | Shell hydrate | Feito | `useIsMobileShell` SSR via UA/CH — sem flip desktop→touch no Funil/Agenda |
 | Teclado | Feito | Tab bar some com teclado; scroll-into-view do campo; `interactive-widget=resizes-content` |
-| Troca de aba | Feito | Freeze keep-alive + pushState no hit; panes inativos pausam listeners; LRU cap 3 |
+| Troca de aba | Feito | Roteador Next mantém URL, conteúdo e histórico em sincronia. Prefetch completo para o Funil; carregamento e tentativa novamente nas demais idas que precisam de dados. |
 | Instalar app | Feito | Banner BIP Android + guia iOS A2HS; atalho em Mais |
 | SW mínimo | Feito | Assets/`offline.html`; navegações só rede (sem HTML auth em cache) |
 | Smoke e2e | Feito | Playwright 390×844 (tabs, swipe, modal, CNPJ, tab bar) + GH Actions |

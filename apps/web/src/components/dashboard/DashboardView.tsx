@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { allowRouteChange } from '@/lib/nav/route-intent';
 import type { DashboardData } from '@/app/dashboard/actions';
 import { formatBRL } from '@/lib/funnel/stages';
 import {
@@ -339,8 +340,9 @@ export function DashboardView({ data }: Props) {
   }, [data, period, volumeWindow]);
 
   const openDeal = (id?: string) => {
-    if (id) router.push(`/funil?deal=${id}`);
-    else router.push('/agenda');
+    const href = id ? `/funil?deal=${id}` : '/agenda';
+    allowRouteChange(href);
+    router.push(href);
   };
 
   if (data.opps.length === 0) {
@@ -364,7 +366,7 @@ export function DashboardView({ data }: Props) {
             <h2>Nenhum dado no funil ainda</h2>
             <p>Adicione negócios no funil para ver métricas executivas aqui.</p>
             <div className="dash-empty-actions">
-              <Link href="/funil" className="dash-btn dash-btn-primary">Ir para o Funil</Link>
+              <Link href="/funil" className="dash-btn dash-btn-primary" prefetch={false}>Ir para o Funil</Link>
             </div>
           </div>
         </div>
@@ -410,7 +412,7 @@ export function DashboardView({ data }: Props) {
           </div>
         </div>
         <div className="dash-toolbar-right">
-          <Link href="/ceo" className="dash-btn dash-btn-ceo">Análise RainMaker</Link>
+          <Link href="/ceo" className="dash-btn dash-btn-ceo" prefetch={false}>Análise RainMaker</Link>
         </div>
       </div>
 
@@ -430,7 +432,10 @@ export function DashboardView({ data }: Props) {
             m={m}
             data={data}
             openDeal={(id) => openDeal(id)}
-            goAgenda={() => router.push('/agenda')}
+            goAgenda={() => {
+              allowRouteChange('/agenda');
+              router.push('/agenda');
+            }}
             onShowFull={() => setViewMode('full')}
           />
         ) : (

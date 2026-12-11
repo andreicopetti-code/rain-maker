@@ -2,6 +2,7 @@
 
 import { useState, useRef, useCallback, useTransition, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { allowRouteChange } from '@/lib/nav/route-intent';
 import type {
   EmpresaPreview,
   EmpresaDetail,
@@ -560,7 +561,10 @@ export function CnpjSearch({ initialCount, initialUsage, initialHistory, initial
       if (res.success) {
         const nome = empresa.nome_fantasia || empresa.razao_social || 'Empresa';
         showToast(`${nome} adicionada aos Leads!`);
-        setTimeout(() => router.push('/funil'), 800);
+        setTimeout(() => {
+          allowRouteChange('/funil');
+          router.push('/funil');
+        }, 800);
       } else if (res.alreadyExists) {
         showToast(res.error ?? 'Empresa já está no funil');
       } else {

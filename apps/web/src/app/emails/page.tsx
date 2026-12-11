@@ -1,24 +1,17 @@
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
-import { createClient } from '@/lib/supabase/server';
 import { getOrgPlanContext } from '@/lib/billing/org-plan-limits';
+import { getSessionContext } from '@/lib/org/session-context';
 import { PlanUpgradeGate } from '@/components/billing/PlanUpgradeGate';
 import { EmailsView } from '@/components/emails/EmailsView';
 import { getEmailsData } from './actions';
 import './emails.css';
 
 export default async function EmailsPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect('/login');
+  const { supabase, user, org } = await getSessionContext();
+  if (!user || !org) redirect('/login');
 
-  const { data: orgRows } = await supabase.rpc('get_user_organization', { p_user_id: user.id });
-  const orgId = orgRows?.[0]?.organization_id;
-  if (!orgId) redirect('/login');
-
-  const planCtx = await getOrgPlanContext(supabase, orgId);
+  const planCtx = await getOrgPlanContext(supabase, org.organization_id);
   if (!planCtx.limits.emails_enabled) {
     return <PlanUpgradeGate feature="E-mails integrados" planName={planCtx.planName} />;
   }

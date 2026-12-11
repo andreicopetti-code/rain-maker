@@ -55,47 +55,104 @@ test.describe('mobile smoke autenticado', () => {
     await loginAsE2EUser(page);
   });
 
-  test('tab bar presente + troca de abas', async ({ page }) => {
+  test('tab bar e conteúdo correto ao trocar de aba e usar o histórico', async ({ page }) => {
     await expectTabBarVisible(page);
 
-    // Accessible name = aria-label das tabs primárias (mobile-nav.ts).
     const tabs = [
-      { name: 'Agenda', path: /\/agenda/ },
-      { name: 'Contatos', path: /\/contatos/ },
-      { name: 'Consulta CNPJ', path: /\/empresas/ },
-      { name: 'RainMaker IA', path: /\/ceo/ },
-      { name: 'Funil de vendas', path: /\/funil/ },
+      { name: 'Agenda', path: /\/agenda$/, content: '.cal-wrap' },
+      { name: 'Contatos', path: /\/contatos$/, content: '.contacts-panel' },
+      { name: 'Consulta CNPJ', path: /\/empresas$/, content: '.cnpj-input' },
+      { name: 'RainMaker IA', path: /\/ceo$/, content: '.ceo-command-bar' },
+      { name: 'Funil de vendas', path: /\/funil$/, content: '.board--touch' },
     ] as const;
 
     const bar = page.locator(TAB_BAR).first();
     for (const tab of tabs) {
-      // Corte direto: sem skeleton; panes keep-alive sem transition.
-      const skeletonFlash = page.locator('.mobile-route-skel-root');
-      await bar.getByRole('link', { name: tab.name }).click();
-      await expect(skeletonFlash).toHaveCount(0);
-      await page.waitForURL(tab.path, { timeout: 30_000 });
-      await expect(skeletonFlash).toHaveCount(0);
+      const link = bar.getByRole('link', { name: tab.name });
+      await link.click();
+      await expect(page).toHaveURL(tab.path, { timeout: 30_000 });
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator(tab.content)).toBeVisible();
       await expectTabBarVisible(page);
-
-      const activePane = page.locator('.app-page-cache-pane.is-active').first();
-      await expect(activePane).toBeVisible();
-      const transition = await activePane.evaluate((el) => getComputedStyle(el).transitionProperty);
-      expect(transition === 'none' || transition === '').toBeTruthy();
     }
 
-    // 2ª visita: keep-alive + pushState (sem soft nav) — panes montados, troca visual.
-    await bar.getByRole('link', { name: 'Contatos' }).click();
-    await page.waitForURL(/\/contatos/, { timeout: 30_000 });
+    await page.getByRole('button', { name: 'Mais' }).click();
+    const more = page.getByRole('dialog', { name: 'Mais' });
+    await more.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });
+    await expect(more).toBeHidden();
+    await expect(page.locator('.dashboard-page')).toBeVisible();
     await bar.getByRole('link', { name: 'Funil de vendas' }).click();
-    await page.waitForURL(/\/funil/, { timeout: 30_000 });
-    const paneCount = await page.locator('.app-page-cache-pane').count();
-    expect(paneCount).toBeGreaterThanOrEqual(2);
+    await expect(page).toHaveURL(/\/funil$/, { timeout: 30_000 });
+    await expect(page.locator('.board--touch')).toBeVisible();
+    await expect(page.locator('.dashboard-page')).toHaveCount(0);
 
-    // Volta a Contatos: deve permanecer ≥2 panes (freeze, sem remount único).
-    await bar.getByRole('link', { name: 'Contatos' }).click();
-    await page.waitForURL(/\/contatos/, { timeout: 10_000 });
-    expect(await page.locator('.app-page-cache-pane').count()).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('.app-page-cache-pane.is-active')).toBeVisible();
+    for (let i = 0; i < 2; i++) {
+      await bar.getByRole('link', { name: 'Contatos' }).click();
+      await expect(page.locator('.contacts-panel')).toBeVisible();
+      await expect(page.locator('.board--touch')).toHaveCount(0);
+      await bar.getByRole('link', { name: 'Funil de vendas' }).click();
+      await expect(page).toHaveURL(/\/funil$/);
+      await expect(page.locator('.board--touch')).toBeVisible();
+      await expect(page.locator('.contacts-panel')).toHaveCount(0);
+    }
+
+    await page.goBack();
+    await expect(page).toHaveURL(/\/contatos$/);
+    await expect(page.locator('.contacts-panel')).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(/\/funil$/);
+    await expect(page.locator('.board--touch')).toBeVisible();
+
+    // A volta ao Funil já visitado não pode depender de uma nova resposta RSC.
+    await bar.getByRole('link', { name: 'Agenda' }).click();
+    await expect(page.locator('.cal-wrap')).toBeVisible();
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const funilRsc = /\/funil\?.*\b_rsc=/;
+    await page.route(funilRsc, async (route) => {
+      if (route.request().method() === 'GET') await hold;
+      await route.continue();
+    });
+    try {
+      await bar.getByRole('link', { name: 'Funil de vendas' }).click();
+      await expect(page).toHaveURL(/\/funil$/);
+      await expect(page.locator('.board--touch')).toBeVisible();
+    } finally {
+      release();
+      await page.unroute(funilRsc);
+    }
+  });
+
+  test('uma resposta atrasada de Empresas não substitui o Funil', async ({ page }) => {
+    await page.goto('/agenda');
+    await expect(page.locator('.cal-wrap')).toBeVisible();
+    const bar = page.locator(TAB_BAR).first();
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => { release = resolve; });
+    const companiesRsc = /\/empresas\?.*\b_rsc=/;
+    await page.route(companiesRsc, async (route) => {
+      if (route.request().method() === 'GET') await hold;
+      await route.continue();
+    });
+
+    try {
+      const request = page.waitForRequest(companiesRsc);
+      await bar.getByRole('link', { name: 'Consulta CNPJ' }).click();
+      const pending = await request;
+      await bar.getByRole('link', { name: 'Funil de vendas' }).click();
+      await expect(page.locator('.board--touch')).toBeVisible();
+      release();
+      const response = await pending.response();
+      await response?.finished();
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      await expect(page).toHaveURL(/\/funil$/);
+      await expect(page.locator('.board--touch')).toBeVisible();
+      await expect(page.locator('.cnpj-input')).toHaveCount(0);
+    } finally {
+      release();
+      await page.unroute(companiesRsc);
+    }
   });
 
   test('funil: swipe de estágio + modal Novo deal', async ({ page }) => {
