@@ -2,13 +2,18 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getBillingSummary, type BillingSummary } from '@/app/billing/actions';
+import type { BillingSummary } from '@/app/billing/actions';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 
 export function SubscriptionBanner() {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
 
   useEffect(() => {
-    void getBillingSummary().then(setSummary);
+    const request = new AbortController();
+    void fetchShellStatus<BillingSummary | null>('billing', { signal: request.signal })
+      .then(setSummary)
+      .catch(() => { /* Keep the shell usable when billing reads fail. */ });
+    return () => request.abort();
   }, []);
 
   if (!summary) return null;

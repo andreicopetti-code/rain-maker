@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useMemo, useTransition, useEffect, useLayoutEffect, useRef } from 'react';
-import { useIsPaneActive } from '@/lib/nav/pane-activity';
 import { useRouter } from 'next/navigation';
 import {
   toggleCalendarEventDone,
@@ -139,7 +138,6 @@ export function CalendarView({
   const router = useRouter();
   const [, startTransition] = useTransition();
   const isMobile = useIsMobileShell();
-  const paneActive = useIsPaneActive();
   const mobileDefaultApplied = useRef(false);
 
   const today = new Date();
@@ -186,11 +184,7 @@ export function CalendarView({
   }, [initialEvents]);
 
   useEffect(() => {
-    if (!paneActive && expandDay) setExpandDay(null);
-  }, [paneActive, expandDay]);
-
-  useEffect(() => {
-    if (!expandDay || !paneActive) return;
+    if (!expandDay) return;
     function onPointerDown(e: MouseEvent) {
       if (expandRef.current && !expandRef.current.contains(e.target as Node)) {
         setExpandDay(null);
@@ -205,7 +199,7 @@ export function CalendarView({
       document.removeEventListener('mousedown', onPointerDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [expandDay, paneActive]);
+  }, [expandDay]);
 
   function openCreate(date?: string) {
     setEditEvent(null);

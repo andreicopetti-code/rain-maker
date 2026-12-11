@@ -2,14 +2,15 @@
 
 import '@/app/billing/billing.css';
 import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
-import { AppPageCachePanes, AppPageCacheProvider } from '@/components/AppPageCache';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
 import { ServiceWorkerRegister } from '@/components/pwa/ServiceWorkerRegister';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { FunnelChromeProvider } from '@/lib/funnel/funnel-chrome-context';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 import { InstallAppProvider } from '@/lib/pwa/use-install-app';
 import { useMobileShellHeight } from '@/lib/ui/use-mobile-shell-height';
 
@@ -19,6 +20,41 @@ function isPublicRoute(pathname: string): boolean {
   if (pathname === '/') return true;
   return PUBLIC_PREFIXES.some(
     (prefix) => prefix !== '/' && pathname.startsWith(prefix),
+  );
+}
+
+function AuthenticatedShell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
+  const [unreadEmails, setUnreadEmails] = useState(0);
+  const unreadRequest = useRef<AbortController | null>(null);
+  const refreshUnread = useCallback(() => {
+    unreadRequest.current?.abort();
+    const request = new AbortController();
+    unreadRequest.current = request;
+    void fetchShellStatus<number>('unread', { signal: request.signal })
+      .then((count) => {
+        if (!request.signal.aborted) setUnreadEmails(count);
+      })
+      .catch(() => { /* An unavailable badge must not affect navigation. */ });
+  }, []);
+
+  const isEmails = pathname.startsWith('/emails');
+  useEffect(() => {
+    refreshUnread();
+    return () => unreadRequest.current?.abort();
+  }, [isEmails, refreshUnread]);
+
+  return (
+    <InstallAppProvider>
+      <FunnelChromeProvider>
+        <div className="app-shell">
+          <AppHeader unreadEmails={unreadEmails} />
+          {!pathname.startsWith('/billing') && <SubscriptionBanner />}
+          <div className="app-shell-content">{children}</div>
+          <InstallAppBanner />
+          <MobileTabBar unreadEmails={unreadEmails} onOpenMore={refreshUnread} />
+        </div>
+      </FunnelChromeProvider>
+    </InstallAppProvider>
   );
 }
 
@@ -32,21 +68,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {isPublicRoute(pathname) ? (
         children
       ) : (
-        <InstallAppProvider>
-          <FunnelChromeProvider>
-            <AppPageCacheProvider>
-              <div className="app-shell">
-                <AppHeader />
-                {!pathname.startsWith('/billing') && <SubscriptionBanner />}
-                <div className="app-shell-content">
-                  <AppPageCachePanes>{children}</AppPageCachePanes>
-                </div>
-                <InstallAppBanner />
-                <MobileTabBar />
-              </div>
-            </AppPageCacheProvider>
-          </FunnelChromeProvider>
-        </InstallAppProvider>
+        <AuthenticatedShell pathname={pathname}>{children}</AuthenticatedShell>
       )}
     </ThemeProvider>
   );

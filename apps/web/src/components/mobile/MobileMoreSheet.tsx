@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef } from 'react';
 import { usePathname } from 'next/navigation';
-import { usePageCache } from '@/components/AppPageCache';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import { InstallAppMoreButton } from '@/components/mobile/InstallAppPrompt';
 import { IconMoon, IconSun, moreItemIcon } from '@/components/mobile/nav-icons';
@@ -20,17 +19,15 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const onCloseRef = useRef(onClose);
-  const openNavRef = useRef<{ pathname: string; activeNavKey: string | null } | null>(null);
   const pathname = usePathname();
-  const { activeNavKey } = usePageCache();
+  const openedPath = useRef<string | null>(null);
   const { theme, toggleTheme } = useTheme();
-  const nav = activeNavKey ?? pathname;
 
   onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) {
-      openNavRef.current = null;
+      openedPath.current = null;
       return;
     }
 
@@ -47,28 +44,12 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
     };
   }, [open]);
 
-  // Fecha só quando a rota visual muda *enquanto* o sheet está aberto
-  // (toque em item do Mais / troca de aba). Não reage a identidade de onClose
-  // nem a re-renders do keep-alive (#26/#27) / unreadEmails.
+  // Fecha também no voltar/avançar, sem reagir ao carregamento de não lidos.
   useEffect(() => {
-    if (!open) {
-      openNavRef.current = null;
-      return;
-    }
-
-    const key = activeNavKey ?? null;
-    if (!openNavRef.current) {
-      openNavRef.current = { pathname, activeNavKey: key };
-      return;
-    }
-
-    if (
-      openNavRef.current.pathname !== pathname ||
-      openNavRef.current.activeNavKey !== key
-    ) {
-      onCloseRef.current();
-    }
-  }, [pathname, activeNavKey, open]);
+    if (!open) return;
+    if (openedPath.current !== null && openedPath.current !== pathname) onCloseRef.current();
+    openedPath.current = pathname;
+  }, [pathname, open]);
 
   if (!open) return null;
 
@@ -99,7 +80,7 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
 
         <nav className="mobile-more-nav" aria-label="Mais módulos">
           {MOBILE_MORE_ITEMS.map((item) => {
-            const active = nav === item.href || nav.startsWith(`${item.href}/`);
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
             return (
               <HeaderNavLink
                 key={item.href}
@@ -107,6 +88,7 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
                 active={active}
                 ariaLabel={item.ariaLabel}
                 className="mobile-more-link"
+                onNavigate={onClose}
               >
                 <span className="mobile-more-link-icon">{moreItemIcon(item.href, 20)}</span>
                 <span className="mobile-more-link-label">{item.label}</span>
