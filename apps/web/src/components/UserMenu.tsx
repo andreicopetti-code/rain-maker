@@ -216,6 +216,7 @@ export function UserMenu({ initialProfile = null }: Props) {
 
           <Link
             href="/configuracoes"
+            prefetch={false}
             className={`user-menu-item${isSettings ? ' active' : ''}`}
             role="menuitem"
             onClick={() => setOpen(false)}
@@ -228,6 +229,7 @@ export function UserMenu({ initialProfile = null }: Props) {
 
           <Link
             href="/billing"
+            prefetch={false}
             className={`user-menu-item${isBilling ? ' active' : ''}`}
             role="menuitem"
             onClick={() => setOpen(false)}

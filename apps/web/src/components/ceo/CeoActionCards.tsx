@@ -439,7 +439,7 @@ function SingleActionCard({
               </a>
             )}
             {action.channel === 'email' && emailComposeHref && (
-              <Link href={emailComposeHref} className="ceo-act-btn ceo-act-btn--confirm">
+              <Link href={emailComposeHref} className="ceo-act-btn ceo-act-btn--confirm" prefetch={false}>
                 Abrir em E-mails
               </Link>
             )}

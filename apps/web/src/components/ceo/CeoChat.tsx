@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
+import { allowRouteChange } from '@/lib/nav/route-intent';
 import '@/app/ceo/ceo.css';
 import {
   askCeo,
@@ -831,7 +832,9 @@ export function CeoChat({ pageData }: Props) {
   );
 
   const openDeal = useCallback((id: string) => {
-    router.push(`/funil?deal=${id}`);
+    const href = `/funil?deal=${id}`;
+    allowRouteChange(href);
+    router.push(href);
   }, [router]);
 
   useEffect(() => {

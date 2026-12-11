@@ -218,7 +218,7 @@ export function BillingPanel({ summary, plans, addons, ufSettings = null }: Prop
         </div>
         {summary.hasAccess && (
           <div className="billing-header-actions">
-            <Link href="/funil" className="btn-primary billing-btn">
+            <Link href="/funil" className="btn-primary billing-btn" prefetch={false}>
               Ir para o funil
             </Link>
           </div>
@@ -233,7 +233,7 @@ export function BillingPanel({ summary, plans, addons, ufSettings = null }: Prop
               <>
                 Pagamento recebido! Sua assinatura está ativa.{' '}
                 {summary.hasAccess && (
-                  <Link href="/funil" className="billing-link">
+                  <Link href="/funil" className="billing-link" prefetch={false}>
                     Ir para o funil →
                   </Link>
                 )}
@@ -453,7 +453,7 @@ export function BillingPanel({ summary, plans, addons, ufSettings = null }: Prop
 
       <div className="billing-footer">
         {summary.hasAccess ? (
-          <Link href="/funil" className="billing-link">
+          <Link href="/funil" className="billing-link" prefetch={false}>
             ← Voltar ao funil
           </Link>
         ) : (

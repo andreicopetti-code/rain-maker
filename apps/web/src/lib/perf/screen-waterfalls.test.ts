@@ -169,6 +169,7 @@ test('o clique troca de tela e o pré-carregamento não entra na fila de actions
   assert.equal(header.includes('pushState'), false);
   assert.equal(shell.includes('AppPageCache'), false);
   assert.match(shell, /ScreenPreloader/);
+  assert.match(shell, /RouteLock/);
   assert.match(shell, /fetchShellStatus/);
   assert.match(appHeader, /BrandLockup/);
   assert.match(appHeader, /armNavFallback/);

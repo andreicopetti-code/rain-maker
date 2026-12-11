@@ -29,6 +29,7 @@ export function PlanUpgradeGate({ feature, planName }: Props) {
         </p>
         <Link
           href="/billing"
+          prefetch={false}
           style={{
             display: 'inline-block',
             padding: '10px 20px',

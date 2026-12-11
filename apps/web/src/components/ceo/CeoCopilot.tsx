@@ -121,7 +121,7 @@ function TaskCard({ task, position, day, canRecord, onSaved }: {
   return (
     <article className="ceo-pilot-card">
       <div className="ceo-pilot-kicker">{position}. {guidance.label}</div>
-      <h3><Link href={dealHref(deal.id)}>{deal.title}</Link></h3>
+      <h3><Link href={dealHref(deal.id)} prefetch={false}>{deal.title}</Link></h3>
       <p className="ceo-pilot-evidence">
         <strong>Evidência:</strong>{' '}
         {appointment
@@ -137,7 +137,7 @@ function TaskCard({ task, position, day, canRecord, onSaved }: {
         {canRecord && <button type="button" aria-expanded={draftOpen} onClick={() => setDraftOpen(!draftOpen)}>
           {draftOpen ? 'Ocultar rascunho' : 'Preparar mensagem'}
         </button>}
-        <Link href={dealHref(deal.id)}>Abrir negócio</Link>
+        <Link href={dealHref(deal.id)} prefetch={false}>Abrir negócio</Link>
       </div>
       {draftOpen && <CeoActionCards actions={nextDrafts(task)} stageConfig={[]} heading="Rascunho — revise antes de abrir o canal" />}
       {canRecord && <OutcomeForm day={day} dealId={deal.id} onSaved={onSaved} />}
@@ -160,7 +160,7 @@ function TeamOverview({ team }: { team: NonNullable<CopilotPageData['team']> }) 
               <strong>{seller.name}</strong> — {seller.pending} {seller.pending === 1 ? 'sinal pendente' : 'sinais pendentes'} ·{' '}
               {seller.summary.confirmed} de {seller.summary.treated} com próximo passo aceito
               {seller.priority && <div>
-                Prioridade para revisar: <Link href={dealHref(seller.priority.dealId)}>{seller.priority.title}</Link>{' '}
+                Prioridade para revisar: <Link href={dealHref(seller.priority.dealId)} prefetch={false}>{seller.priority.title}</Link>{' '}
                 ({seller.priority.signal === 'overdue_followup' ? 'follow-up vencido' : 'sem data no CRM'})
               </div>}
             </li>
@@ -171,7 +171,7 @@ function TeamOverview({ team }: { team: NonNullable<CopilotPageData['team']> }) 
         <h3>Sugestões que não se aplicavam</h3>
         <ul className="ceo-pilot-list">
           {team.feedback.map((row) => <li key={`${row.day}/${row.dealId}`}>
-            {showDate(row.day)} · <Link href={dealHref(row.dealId)}>{row.title}</Link> — {row.reason}
+            {showDate(row.day)} · <Link href={dealHref(row.dealId)} prefetch={false}>{row.title}</Link> — {row.reason}
           </li>)}
         </ul>
       </>}

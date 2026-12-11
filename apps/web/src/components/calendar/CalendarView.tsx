@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useTransition, useEffect, useLayoutEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
+import { allowRouteChange } from '@/lib/nav/route-intent';
 import {
   toggleCalendarEventDone,
   deleteCalendarEvent,
@@ -317,7 +318,9 @@ export function CalendarView({
   }
 
   function openDeal(dealId: string) {
-    router.push(`/funil?deal=${dealId}`);
+    const href = `/funil?deal=${dealId}`;
+    allowRouteChange(href);
+    router.push(href);
   }
 
   function handleSaved(updated: CalendarEvent) {

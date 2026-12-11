@@ -43,7 +43,7 @@ export function OrganizationUfSelector({ settings, compact = false, onSaved }: P
         <p className="org-uf-hint">
           Plano Free: preview de qualquer CNPJ · até 3 fichas completas/mês (qualquer UF).
           {' '}
-          <Link href="/billing">Fazer upgrade</Link>
+          <Link href="/billing" prefetch={false}>Fazer upgrade</Link>
         </p>
       </div>
     );
@@ -109,7 +109,7 @@ export function OrganizationUfSelector({ settings, compact = false, onSaved }: P
       {settings.ufsLocked && (
         <p className="org-uf-hint">
           UFs contratadas são permanentes neste plano. Para incluir outro estado sem trocar, contrate{' '}
-          <Link href="/billing">+1 UF</Link> em Plano e assinatura.
+          <Link href="/billing" prefetch={false}>+1 UF</Link> em Plano e assinatura.
         </p>
       )}
 

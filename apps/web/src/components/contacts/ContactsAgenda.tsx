@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { allowRouteChange } from '@/lib/nav/route-intent';
 import { deleteContact } from '@/app/contatos/actions';
 import { ContactRowMenu } from '@/components/contacts/ContactRowMenu';
 import type { FunnelStageConfig } from '@/lib/funnel/stage-config';
@@ -235,15 +236,17 @@ export function ContactsAgenda({ items, stageConfig }: Props) {
   }
 
   function handleRowClick(item: ContactAgendaItem) {
-    if (item.opportunityId) {
-      router.push(`/funil?deal=${item.opportunityId}`);
-    }
+    if (!item.opportunityId) return;
+    const href = `/funil?deal=${item.opportunityId}`;
+    allowRouteChange(href);
+    router.push(href);
   }
 
   function handleEdit(item: ContactAgendaItem) {
-    if (item.opportunityId) {
-      router.push(`/funil?deal=${item.opportunityId}`);
-    }
+    if (!item.opportunityId) return;
+    const href = `/funil?deal=${item.opportunityId}`;
+    allowRouteChange(href);
+    router.push(href);
   }
 
   function handleDelete(item: ContactAgendaItem) {
@@ -400,9 +403,9 @@ export function ContactsAgenda({ items, stageConfig }: Props) {
             ) : (
               <p className="no-contacts-hint">
                 Adicione deals no{' '}
-                <Link href="/funil">funil</Link>
+                <Link href="/funil" prefetch={false}>funil</Link>
                 {' '}ou envie empresas pela{' '}
-                <Link href="/empresas">consulta CNPJ</Link>.
+                <Link href="/empresas" prefetch={false}>consulta CNPJ</Link>.
               </p>
             )}
           </div>

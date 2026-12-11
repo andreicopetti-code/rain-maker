@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types';
 import { MAIN_NAV_HREFS } from '@/lib/nav/main-nav';
+import { backgroundPrefetchEnabled } from '@/lib/nav/route-intent';
 
 const GAP_MS = 600;
 const QUIET_AFTER_SAVE_MS = 1200;
@@ -39,7 +40,8 @@ export function ScreenPreloader() {
     };
 
     const step = () => {
-      if (cancelled || waitingToRewarm || index >= MAIN_NAV_HREFS.length) return;
+      if (cancelled || !backgroundPrefetchEnabled()) return;
+      if (waitingToRewarm || index >= MAIN_NAV_HREFS.length) return;
       if (document.hidden || Date.now() < pauseUntil) {
         arm(400);
         return;
