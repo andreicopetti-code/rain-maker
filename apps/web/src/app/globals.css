@@ -96,14 +96,6 @@ body {
 
 .logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; }
 
-@font-face {
-  font-family: "Futura Md BT";
-  src: local("Futura Md BT"), local("FuturaBT-Medium"), local("Futura Medium BT"), local("Futura Medium");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
 .brand-lockup {
   display: inline-flex;
   align-items: center;
@@ -118,10 +110,10 @@ body {
   flex-shrink: 0;
 }
 .brand-lockup-name {
-  font-family: "Futura Md BT", Futura, "Avenir Next", Avenir, "Century Gothic", sans-serif;
-  font-weight: 500;
+  font-family: var(--font-futura), "Futura Md BT", sans-serif;
+  font-weight: 700;
   font-size: 21px;
-  letter-spacing: -0.02em;
+  letter-spacing: 0;
   font-synthesis: none;
   white-space: nowrap;
 }

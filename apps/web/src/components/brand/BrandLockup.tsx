@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import { APP_LOGO_PATH } from '@/lib/brand';
+import { futuraMdBt } from '@/lib/fonts';
 
 type BrandLockupProps = {
   variant?: 'horizontal' | 'stacked';
@@ -8,7 +9,7 @@ type BrandLockupProps = {
 /** Ícone em imagem e “RainMaker” em texto, na Futura Md BT. */
 export function BrandLockup({ variant = 'horizontal' }: BrandLockupProps) {
   return (
-    <span className={`brand-lockup brand-lockup--${variant}`}>
+    <span className={`brand-lockup brand-lockup--${variant} ${futuraMdBt.variable}`}>
       <Image
         src={APP_LOGO_PATH}
         alt=""
