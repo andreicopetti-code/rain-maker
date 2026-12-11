@@ -88,7 +88,7 @@ export function MobileMoreSheet({ open, onClose, unreadEmails }: Props) {
                 active={active}
                 ariaLabel={item.ariaLabel}
                 className="mobile-more-link"
-                onNavigate={onClose}
+                onNavigate={pathname === item.href ? onClose : undefined}
               >
                 <span className="mobile-more-link-icon">{moreItemIcon(item.href, 20)}</span>
                 <span className="mobile-more-link-label">{item.label}</span>

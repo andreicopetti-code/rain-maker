@@ -971,6 +971,19 @@ body {
     border-color: transparent;
   }
 
+  .mobile-tab:has(.btn-nav-pending-mark),
+  .mobile-more-link:has(.btn-nav-pending-mark) { position: relative; }
+
+  .mobile-tab .btn-nav-pending-mark,
+  .mobile-more-link .btn-nav-pending-mark {
+    width: 16px;
+    height: 2px;
+    bottom: 2px;
+    left: calc(50% - 8px);
+    border-radius: 100px;
+    background: var(--blue);
+  }
+
   .mobile-tab-icon {
     position: relative;
     display: flex;
