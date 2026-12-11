@@ -54,7 +54,7 @@ export function HeaderNavLink({
   return (
     <Link
       href={href}
-      prefetch
+      prefetch={false}
       onClick={onClick}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}

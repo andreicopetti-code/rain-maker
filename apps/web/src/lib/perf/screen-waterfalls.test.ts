@@ -156,12 +156,14 @@ test('cada tela principal fica mais curta com a mesma latência por consulta', a
   assert.equal(report.emails.after, 202);
 });
 
-test('a volta usa o cache do roteador e o prefetch pede a tela inteira', () => {
+test('o menu não dispara prefetch que compete com o clique', () => {
   const here = dirname(fileURLToPath(import.meta.url));
-  const config = readFileSync(join(here, '../../../next.config.ts'), 'utf8');
-  const warm = readFileSync(join(here, '../../components/nav/WarmRoutes.tsx'), 'utf8');
-  assert.match(config, /dynamic:\s*300/);
-  assert.match(warm, /PrefetchKind\.FULL/);
+  const header = readFileSync(join(here, '../../components/HeaderNavLink.tsx'), 'utf8');
+  const appHeader = readFileSync(join(here, '../../components/AppHeader.tsx'), 'utf8');
+  const layout = readFileSync(join(here, '../../app/layout.tsx'), 'utf8');
+  assert.match(header, /prefetch=\{false\}/);
+  assert.equal(appHeader.includes('router.prefetch'), false);
+  assert.equal(layout.includes('WarmRoutes'), false);
 });
 
 test('o sync do Gmail continua depois da configuração, sem correr junto da leitura', async () => {
