@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { DM_Sans } from 'next/font/google';
 import { headers } from 'next/headers';
 import { AppShell } from '@/components/AppShell';
+import { WarmRoutes } from '@/components/nav/WarmRoutes';
 import { APP_NAME, APP_PRODUCTION_URL, APP_TAGLINE } from '@/lib/brand';
 import { detectMobileShellFromHeaders } from '@/lib/nav/detect-mobile-shell';
 import { MobileShellProvider } from '@/lib/nav/use-is-mobile-shell';
@@ -84,6 +85,7 @@ export default async function RootLayout({
       </head>
       <body>
         <MobileShellProvider initialIsMobile={initialIsMobile}>
+          <WarmRoutes />
           <AppShell>{children}</AppShell>
         </MobileShellProvider>
       </body>

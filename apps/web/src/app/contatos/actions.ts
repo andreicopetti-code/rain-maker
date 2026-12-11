@@ -36,36 +36,39 @@ export async function getContactsAgenda(): Promise<ContactsAgendaData | null> {
   const { supabase, user, org } = await getSessionContext();
   if (!user || !org) return null;
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: funnel } = await (supabase as any)
-    .from('funnels')
-    .select('id, stages, stage_config')
-    .eq('organization_id', org.organization_id)
-    .is('deleted_at', null)
-    .limit(1)
-    .maybeSingle();
-
-  const stageConfig = funnel
-    ? parseStageConfig(funnel.stage_config, funnel.stages)
-    : parseStageConfig(null);
-
-  const [{ data: contacts }, { data: opps }] = await Promise.all([
+  // Contatos só precisam da organização. Começam junto com o funil.
+  const [funnelRes, contactsRes] = await Promise.all([
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (supabase as any)
+      .from('funnels')
+      .select('id, stages, stage_config')
+      .eq('organization_id', org.organization_id)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle(),
     supabase
       .from('contacts')
       .select('id, name, company, cnpj, email, phone, position, custom_fields')
       .eq('organization_id', org.organization_id)
       .is('deleted_at', null)
       .order('name'),
-    funnel
-      ? supabase
-          .from('opportunities')
-          .select('id, contact_id, stage, value, custom_fields, updated_at')
-          .eq('organization_id', org.organization_id)
-          .eq('funnel_id', funnel.id)
-          .is('deleted_at', null)
-          .order('updated_at', { ascending: false })
-      : Promise.resolve({ data: [] }),
   ]);
+
+  const funnel = funnelRes.data as { id: string; stages: string[]; stage_config: unknown } | null;
+  const contacts = contactsRes.data;
+  const stageConfig = funnel
+    ? parseStageConfig(funnel.stage_config, funnel.stages)
+    : parseStageConfig(null);
+
+  const { data: opps } = funnel
+    ? await supabase
+        .from('opportunities')
+        .select('id, contact_id, stage, value, custom_fields, updated_at')
+        .eq('organization_id', org.organization_id)
+        .eq('funnel_id', funnel.id)
+        .is('deleted_at', null)
+        .order('updated_at', { ascending: false })
+    : { data: [] };
 
   type OppRow = {
     id: string;

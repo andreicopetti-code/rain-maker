@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { getSessionContext } from '@/lib/org/session-context';
 import { DEFAULT_EMAIL_TEMPLATES, parseAddressList, rowToListItem } from '@/lib/email/utils';
 import {
   exchangeGoogleCode,
@@ -23,14 +24,8 @@ import type {
 type OrgContext = { orgId: string; userId: string };
 
 async function getOrgContext(): Promise<OrgContext | null> {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return null;
-
-  const { data: orgRows } = await supabase.rpc('get_user_organization', { p_user_id: user.id });
-  const org = orgRows?.[0];
-  if (!org) return null;
-
+  const { user, org } = await getSessionContext();
+  if (!user || !org) return null;
   return { orgId: org.organization_id, userId: user.id };
 }
 
@@ -243,9 +238,10 @@ export async function getEmailsData(): Promise<EmailsPageData | null> {
   const ctx = await getOrgContext();
   if (!ctx) return null;
 
-  await ensureDefaultTemplates(ctx.orgId);
-
-  const settingsRow = await loadSettingsRow(ctx.orgId);
+  const [, settingsRow] = await Promise.all([
+    ensureDefaultTemplates(ctx.orgId),
+    loadSettingsRow(ctx.orgId),
+  ]);
   if (settingsRow?.provider === 'gmail') {
     await syncGmailInbox(ctx.orgId, settingsRow);
   }
@@ -254,7 +250,7 @@ export async function getEmailsData(): Promise<EmailsPageData | null> {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const db = supabase as any;
 
-  const [messagesRes, templatesRes, dealsRes, unread] = await Promise.all([
+  const [messagesRes, templatesRes, dealsRes, unread, dealLabels] = await Promise.all([
     db
       .from('email_messages')
       .select('*')
@@ -269,9 +265,8 @@ export async function getEmailsData(): Promise<EmailsPageData | null> {
       .order('sort_order'),
     loadDealOptions(ctx.orgId),
     getUnreadEmailCount(),
+    loadDealLabels(ctx.orgId),
   ]);
-
-  const dealLabels = await loadDealLabels(ctx.orgId);
   const messages = ((messagesRes.data ?? []) as EmailMessageRow[]).map((row) =>
     rowToListItem(
       { ...row, to_addresses: parseAddressList(row.to_addresses) } as EmailMessageRow,

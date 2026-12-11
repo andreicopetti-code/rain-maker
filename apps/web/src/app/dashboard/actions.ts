@@ -26,42 +26,25 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   if (!user || !org) return null;
 
   const orgId = org.organization_id;
+  const now = new Date();
+  const plus7d = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const minus7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const minus30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const minus90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: funnel } = await (supabase as any)
-    .from('funnels')
-    .select('id, stages, stage_config')
-    .eq('organization_id', orgId)
-    .is('deleted_at', null)
-    .limit(1)
-    .maybeSingle();
+  const sb = supabase as any;
 
-  const stageConfig = funnel
-    ? parseStageConfig(funnel.stage_config, funnel.stages)
-    : parseStageConfig(null);
-
-  const funnelId = funnel?.id ?? '';
-
-  const [{ data: oppRows }, { data: memberRows }, { data: orgGoalsRow }] = await Promise.all([
-    funnelId
-      ? (() => {
-          let q = supabase
-            .from('opportunities')
-            .select(`
-            id, title, stage, value, probability, description, owner_id,
-            custom_fields, updated_at, created_at, tags,
-            expected_close_date, lost_reason,
-            contact:contacts(name, company, custom_fields)
-          `)
-            .eq('funnel_id', funnelId)
-            .eq('organization_id', orgId)
-            .is('deleted_at', null);
-          if (org.role !== 'admin') {
-            q = q.eq('owner_id', user.id);
-          }
-          return q;
-        })()
-      : Promise.resolve({ data: [] }),
+  // Contagens e equipe não dependem do funil. Correm junto com ele.
+  const [funnelRes, members, memberRowsRes, orgGoalsRes, overdueRes, upcomingRes] = await Promise.all([
+    sb
+      .from('funnels')
+      .select('id, stages, stage_config')
+      .eq('organization_id', orgId)
+      .is('deleted_at', null)
+      .limit(1)
+      .maybeSingle(),
+    loadOrgMembers(orgId),
     supabase
       .from('organization_members')
       .select('user_id')
@@ -72,52 +55,11 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       .select('goal_monthly, goal_annual')
       .eq('id', orgId)
       .maybeSingle(),
-  ]);
-
-  const memberIds = (memberRows ?? []).map((m) => m.user_id);
-  const members = await loadOrgMembers(orgId);
-  const ownerNames = new Map<string, string>();
-  for (const m of members) {
-    ownerNames.set(m.user_id, memberDisplayName(m));
-  }
-  for (const uid of memberIds) {
-    if (!ownerNames.has(uid)) ownerNames.set(uid, 'Usuário');
-  }
-
-  const oppIds = (oppRows ?? []).map((o) => o.id);
-  const now = new Date();
-  const plus7d = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const minus7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-  const minus30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const minus90d = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const sb = supabase as any;
-
-  const [apptFutureRes, apptAllRes, overdueRes, upcomingRes] = await Promise.all([
-    oppIds.length
-      ? sb.from('appointments')
-          .select('opportunity_id, scheduled_at, tipo')
-          .in('opportunity_id', oppIds)
-          .eq('done', false)
-          .gte('scheduled_at', now.toISOString())
-          .order('scheduled_at', { ascending: true })
-      : Promise.resolve({ data: [] as Array<{ opportunity_id: string; scheduled_at: string; tipo: string }> }),
-
-    // Janela de 90 dias cobre last7/last30/demos sem puxar histórico inteiro.
-    oppIds.length
-      ? sb.from('appointments')
-          .select('opportunity_id, scheduled_at, tipo, done, created_at')
-          .in('opportunity_id', oppIds)
-          .or(`scheduled_at.gte.${minus90d.toISOString()},created_at.gte.${minus90d.toISOString()}`)
-      : Promise.resolve({ data: [] as Array<{ opportunity_id: string; scheduled_at: string; tipo: string; done: boolean; created_at: string }> }),
-
     sb.from('appointments')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
       .eq('done', false)
       .lt('scheduled_at', now.toISOString()),
-
     sb.from('appointments')
       .select('id', { count: 'exact', head: true })
       .eq('organization_id', orgId)
@@ -125,6 +67,49 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       .gte('scheduled_at', now.toISOString())
       .lte('scheduled_at', plus7d.toISOString()),
   ]);
+
+  const funnel = funnelRes.data as { id: string; stages: string[]; stage_config: unknown } | null;
+  const orgGoalsRow = orgGoalsRes.data;
+  const stageConfig = funnel
+    ? parseStageConfig(funnel.stage_config, funnel.stages)
+    : parseStageConfig(null);
+  const funnelId = funnel?.id ?? '';
+
+  let oppQuery = funnelId
+    ? supabase
+        .from('opportunities')
+        .select(`
+            id, title, stage, value, probability, description, owner_id,
+            custom_fields, updated_at, created_at, tags,
+            expected_close_date, lost_reason,
+            contact:contacts(name, company, custom_fields)
+          `)
+        .eq('funnel_id', funnelId)
+        .eq('organization_id', orgId)
+        .is('deleted_at', null)
+    : null;
+  if (oppQuery && org.role !== 'admin') {
+    oppQuery = oppQuery.eq('owner_id', user.id);
+  }
+  const { data: oppRows } = oppQuery ? await oppQuery : { data: [] };
+
+  const ownerNames = new Map<string, string>();
+  for (const m of members) {
+    ownerNames.set(m.user_id, memberDisplayName(m));
+  }
+  for (const uid of (memberRowsRes.data ?? []).map((m) => m.user_id)) {
+    if (!ownerNames.has(uid)) ownerNames.set(uid, 'Usuário');
+  }
+
+  const oppIds = (oppRows ?? []).map((o) => o.id);
+
+  // A janela de 90 dias já inclui os compromissos futuros. Uma consulta cobre os dois usos.
+  const apptAllRes = oppIds.length
+    ? await sb.from('appointments')
+        .select('opportunity_id, scheduled_at, tipo, done, created_at')
+        .in('opportunity_id', oppIds)
+        .or(`scheduled_at.gte.${minus90d.toISOString()},created_at.gte.${minus90d.toISOString()}`)
+    : { data: [] as Array<{ opportunity_id: string; scheduled_at: string; tipo: string; done: boolean; created_at: string }> };
 
   type ApptRow = { opportunity_id: string; scheduled_at: string; tipo: string; done: boolean; created_at: string };
   const apptStats = new Map<string, {
@@ -151,7 +136,10 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   }
 
   const nextApptMap = new Map<string, { scheduledAt: string; tipo: string }>();
-  for (const a of (apptFutureRes.data ?? []) as Array<{ opportunity_id: string; scheduled_at: string; tipo: string }>) {
+  const futureAppts = ((apptAllRes.data ?? []) as Array<{ opportunity_id: string; scheduled_at: string; tipo: string; done: boolean }>)
+    .filter((a) => !a.done && a.scheduled_at && new Date(a.scheduled_at) >= now)
+    .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at));
+  for (const a of futureAppts) {
     if (!nextApptMap.has(a.opportunity_id)) {
       nextApptMap.set(a.opportunity_id, { scheduledAt: a.scheduled_at, tipo: a.tipo });
     }
