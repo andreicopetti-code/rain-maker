@@ -21,13 +21,11 @@ export default async function FunilPage() {
   const { supabase, user, org } = await getSessionContext();
   if (!user) redirect('/login');
 
-  const { data: orgRow } = org
-    ? await supabase.from('organizations').select('name').eq('id', org.organization_id).single()
-    : { data: null };
-  const organizationName = orgRow?.name ?? 'Organização';
-
-  // ── Round 2: funnel + members (parallel, both need org) ─────────────────
-  const [{ data: funnels }, members] = await Promise.all([
+  // Nome, funil e equipe não dependem uns dos outros.
+  const [orgNameRes, funnelRes, members] = await Promise.all([
+    org
+      ? supabase.from('organizations').select('name').eq('id', org.organization_id).maybeSingle()
+      : Promise.resolve({ data: null }),
     org
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       ? (supabase as any)
@@ -39,6 +37,8 @@ export default async function FunilPage() {
       : Promise.resolve({ data: null }),
     org ? loadOrgMembers(org.organization_id) : Promise.resolve([] as OrgMember[]),
   ]);
+  const organizationName = orgNameRes.data?.name ?? 'Organização';
+  const funnels = funnelRes.data;
 
   const funnel = funnels?.[0] as {
     id: string;
@@ -51,10 +51,13 @@ export default async function FunilPage() {
     ? parseStageConfig(funnel.stage_config, funnel.stages)
     : [];
   const viewerIsAdmin = isOrgAdmin(org?.role);
+  // O tipo gerado ainda não inclui sort_order, que a tela já usa.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const db = supabase as any;
 
   // ── Round 3: opportunities + next appointments ───────────────────────────
   let oppQuery = funnel
-    ? supabase
+    ? db
         .from('opportunities')
         .select(`
           id, title, stage, value, probability, description,
@@ -72,12 +75,6 @@ export default async function FunilPage() {
     oppQuery = oppQuery.eq('owner_id', user.id);
   }
 
-  const [{ data: rows }] = await Promise.all([
-    oppQuery ?? Promise.resolve({ data: null }),
-  ]);
-
-  // ── Round 4: next appointments (needs oppIds from round 3) ───────────────
-  const oppIds = (rows ?? []).map((r) => (r as unknown as { id: string }).id);
   type ApptRow = {
     opportunity_id: string;
     id: string;
@@ -88,15 +85,38 @@ export default async function FunilPage() {
     location: string | null;
     note: string | null;
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: nextApptRows } = oppIds.length
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ? await (supabase as unknown as any).from('appointments')
-        .select('opportunity_id, id, tipo, title, scheduled_at, done, location, note')
-        .in('opportunity_id', oppIds)
+  // Compromissos abertos do mesmo funil, em paralelo com os negócios.
+  let apptQuery = funnel
+    ? db
+        .from('appointments')
+        .select('opportunity_id, id, tipo, title, scheduled_at, done, location, note, opportunity:opportunities!inner(funnel_id)')
         .eq('done', false)
+        .eq('opportunity.funnel_id', funnel.id)
+        .is('opportunity.deleted_at', null)
         .order('scheduled_at', { ascending: true })
-    : { data: [] as ApptRow[] };
+    : null;
+  if (apptQuery && !viewerIsAdmin) {
+    apptQuery = apptQuery.eq('opportunity.owner_id', user.id);
+  }
+
+  const [oppResult, apptResult] = await Promise.all([
+    oppQuery ?? Promise.resolve({ data: null, error: null }),
+    apptQuery ?? Promise.resolve({ data: [] as ApptRow[], error: null }),
+  ]);
+  const rows = oppResult.data;
+
+  let nextApptRows = (apptResult.data ?? []) as ApptRow[];
+  if (apptResult.error) {
+    const oppIds = ((rows ?? []) as { id: string }[]).map((row) => row.id);
+    const fallback = oppIds.length
+      ? await db.from('appointments')
+          .select('opportunity_id, id, tipo, title, scheduled_at, done, location, note')
+          .in('opportunity_id', oppIds)
+          .eq('done', false)
+          .order('scheduled_at', { ascending: true })
+      : { data: [] as ApptRow[] };
+    nextApptRows = (fallback.data ?? []) as ApptRow[];
+  }
 
   const nextApptMap = new Map<string, NextAppointment>();
   for (const a of (nextApptRows ?? []) as ApptRow[]) {
@@ -114,7 +134,7 @@ export default async function FunilPage() {
   }
 
   // Supabase infers custom_fields as Json — cast to unknown first
-  const opportunities: OpportunityItem[] = (rows ?? []).map((r) => {
+  const opportunities: OpportunityItem[] = ((rows ?? []) as unknown[]).map((r) => {
     const row = r as unknown as {
       id: string; title: string; stage: string; value: number | null;
       probability: number | null; description: string | null; owner_id: string;

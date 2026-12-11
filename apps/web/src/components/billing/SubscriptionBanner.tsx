@@ -2,13 +2,22 @@
 
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { getBillingSummary, type BillingSummary } from '@/app/billing/actions';
+import type { BillingSummary } from '@/app/billing/actions';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 
 export function SubscriptionBanner() {
   const [summary, setSummary] = useState<BillingSummary | null>(null);
 
   useEffect(() => {
-    void getBillingSummary().then(setSummary);
+    const request = new AbortController();
+    void fetchShellStatus<BillingSummary | null>('billing', { signal: request.signal })
+      .then((summary) => {
+        if (!request.signal.aborted) setSummary(summary);
+      })
+      .catch(() => {
+        /* O aviso de plano não pode travar a troca de tela. */
+      });
+    return () => request.abort();
   }, []);
 
   if (!summary) return null;
@@ -18,7 +27,7 @@ export function SubscriptionBanner() {
       <div className="subscription-banner subscription-banner--danger">
         <span className="subscription-banner-text">{summary.blockReason}</span>
         {summary.canManageBilling ? (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Assinar agora
           </Link>
         ) : (
@@ -37,7 +46,7 @@ export function SubscriptionBanner() {
           Pagamento pendente — atualize seu cartão para evitar interrupção.
         </span>
         {summary.canManageBilling && (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Regularizar
           </Link>
         )}
@@ -56,7 +65,7 @@ export function SubscriptionBanner() {
           {' '}Assine para não perder seus deals.
         </span>
         {summary.canManageBilling && (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Ver planos
           </Link>
         )}

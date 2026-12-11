@@ -58,44 +58,39 @@ test.describe('mobile smoke autenticado', () => {
   test('tab bar presente + troca de abas', async ({ page }) => {
     await expectTabBarVisible(page);
 
-    // Accessible name = aria-label das tabs primárias (mobile-nav.ts).
     const tabs = [
-      { name: 'Agenda', path: /\/agenda/ },
-      { name: 'Contatos', path: /\/contatos/ },
-      { name: 'Consulta CNPJ', path: /\/empresas/ },
-      { name: 'RainMaker IA', path: /\/ceo/ },
-      { name: 'Funil de vendas', path: /\/funil/ },
+      { name: 'Agenda', path: /\/agenda$/, content: '.cal-wrap' },
+      { name: 'Contatos', path: /\/contatos$/, content: '.contacts-panel' },
+      { name: 'Consulta CNPJ', path: /\/empresas$/, content: '.cnpj-input' },
+      { name: 'RainMaker IA', path: /\/ceo$/, content: '.ceo-command-bar' },
+      { name: 'Funil de vendas', path: /\/funil$/, content: '.board--touch' },
     ] as const;
 
     const bar = page.locator(TAB_BAR).first();
     for (const tab of tabs) {
-      // Corte direto: sem skeleton; panes keep-alive sem transition.
-      const skeletonFlash = page.locator('.mobile-route-skel-root');
-      await bar.getByRole('link', { name: tab.name }).click();
-      await expect(skeletonFlash).toHaveCount(0);
-      await page.waitForURL(tab.path, { timeout: 30_000 });
-      await expect(skeletonFlash).toHaveCount(0);
+      const link = bar.getByRole('link', { name: tab.name });
+      await link.click();
+      await expect(page).toHaveURL(tab.path, { timeout: 30_000 });
+      await expect(link).toHaveAttribute('aria-current', 'page');
+      await expect(page.locator(tab.content)).toBeVisible();
       await expectTabBarVisible(page);
-
-      const activePane = page.locator('.app-page-cache-pane.is-active').first();
-      await expect(activePane).toBeVisible();
-      const transition = await activePane.evaluate((el) => getComputedStyle(el).transitionProperty);
-      expect(transition === 'none' || transition === '').toBeTruthy();
     }
 
-    // 2ª visita: keep-alive + pushState (sem soft nav) — panes montados, troca visual.
-    await bar.getByRole('link', { name: 'Contatos' }).click();
-    await page.waitForURL(/\/contatos/, { timeout: 30_000 });
+    // Dashboard fica no Mais. Voltar ao Funil não pode deixar a tela anterior montada.
+    await page.getByRole('button', { name: 'Mais' }).click();
+    const more = page.getByRole('dialog', { name: 'Mais' });
+    await more.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });
+    await expect(more).toBeHidden();
+    await expect(page.locator('.dashboard-page')).toBeVisible();
     await bar.getByRole('link', { name: 'Funil de vendas' }).click();
-    await page.waitForURL(/\/funil/, { timeout: 30_000 });
-    const paneCount = await page.locator('.app-page-cache-pane').count();
-    expect(paneCount).toBeGreaterThanOrEqual(2);
-
-    // Volta a Contatos: deve permanecer ≥2 panes (freeze, sem remount único).
-    await bar.getByRole('link', { name: 'Contatos' }).click();
-    await page.waitForURL(/\/contatos/, { timeout: 10_000 });
-    expect(await page.locator('.app-page-cache-pane').count()).toBeGreaterThanOrEqual(2);
-    await expect(page.locator('.app-page-cache-pane.is-active')).toBeVisible();
+    await expect(page).toHaveURL(/\/funil$/, { timeout: 30_000 });
+    await expect(page.locator('.board--touch')).toBeVisible();
+    await expect(page.locator('.dashboard-page')).toHaveCount(0);
+    await bar.getByRole('link', { name: 'Agenda' }).click();
+    await expect(page).toHaveURL(/\/agenda$/, { timeout: 30_000 });
+    await expect(page.locator('.cal-wrap')).toBeVisible();
+    await expect(page.locator('.board--touch')).toHaveCount(0);
   });
 
   test('funil: swipe de estágio + modal Novo deal', async ({ page }) => {
