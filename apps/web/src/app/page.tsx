@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import {
   HOME_FEATURED_PLANS,
@@ -11,7 +10,8 @@ import {
   PRECOS_TRUST_BAND,
 } from './home-copy';
 import type { PrecosPlanCopy } from './precos/precos-copy';
-import { APP_LOGO_WORDMARK_PATH, APP_NAME, APP_TAGLINE } from '@/lib/brand';
+import { BrandLockup } from '@/components/brand/BrandLockup';
+import { APP_NAME, APP_TAGLINE } from '@/lib/brand';
 import './home.css';
 
 function PlanCard({ plan }: { plan: PrecosPlanCopy }) {
@@ -59,15 +59,8 @@ export default function Home() {
   return (
     <div className="home-page">
       <header className="home-header">
-        <Link href="/" className="home-logo">
-          <Image
-            className="home-logo-wordmark"
-            src={APP_LOGO_WORDMARK_PATH}
-            alt={APP_NAME}
-            width={1600}
-            height={378}
-            priority
-          />
+        <Link href="/" className="home-logo" aria-label={APP_NAME}>
+          <BrandLockup />
         </Link>
         <nav className="home-nav" aria-label="Navegação principal">
           <Link href="/precos" className="home-link">

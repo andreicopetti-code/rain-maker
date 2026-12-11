@@ -25,11 +25,6 @@
   color: inherit;
 }
 
-.home-logo-wordmark {
-  height: 34px;
-  width: auto;
-}
-
 .home-nav {
   display: flex;
   align-items: center;

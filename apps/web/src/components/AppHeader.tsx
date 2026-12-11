@@ -1,6 +1,5 @@
 'use client';
 
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { FunnelHeaderTools } from '@/components/funnel/FunnelHeaderTools';
@@ -17,14 +16,9 @@ import {
   IconSun,
 } from '@/components/mobile/nav-icons';
 import { UserMenu } from '@/components/UserMenu';
+import { BrandLockup } from '@/components/brand/BrandLockup';
 import { useTheme } from '@/components/ThemeProvider';
-import {
-  APP_AI_NAME,
-  APP_AI_NAV_LABEL,
-  APP_LOGO_WORDMARK_ON_DARK_PATH,
-  APP_LOGO_WORDMARK_PATH,
-  APP_NAME,
-} from '@/lib/brand';
+import { APP_AI_NAME, APP_AI_NAV_LABEL, APP_NAME } from '@/lib/brand';
 
 export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
   const nav = usePathname();
@@ -40,22 +34,7 @@ export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
       <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
-        <Image
-          className="logo-wordmark logo-wordmark--light"
-          src={APP_LOGO_WORDMARK_PATH}
-          alt=""
-          width={1600}
-          height={378}
-          priority
-        />
-        <Image
-          className="logo-wordmark logo-wordmark--dark"
-          src={APP_LOGO_WORDMARK_ON_DARK_PATH}
-          alt=""
-          width={1600}
-          height={378}
-          priority
-        />
+        <BrandLockup />
       </Link>
 
       <nav className="header-nav" role="navigation" aria-label="Navegação principal">

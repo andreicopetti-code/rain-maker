@@ -71,14 +71,10 @@ def main() -> None:
     icon(192).convert('RGB').save(OUT / 'icon-192.png', optimize=True)
     icon(180).convert('RGB').save(OUT / 'apple-touch-icon.png', optimize=True)
     icon(32).convert('RGB').save(OUT / 'favicon-32.png', optimize=True)
+    icon(32).convert('RGB').save(OUT / 'brand-icon-32.png', optimize=True)
+    icon(192).convert('RGB').save(OUT / 'brand-icon-192.png', optimize=True)
     icon(1024).convert('RGB').save(OUT / 'icon-1024.png', optimize=True)
     maskable(512).convert('RGB').save(OUT / 'icon-maskable-512.png', optimize=True)
-    icon(512).convert('RGB').save(ROOT / 'src/app/icon.png', optimize=True)
-    icon(256).save(
-        ROOT / 'src/app/favicon.ico',
-        format='ICO',
-        sizes=[(16, 16), (32, 32), (48, 48)],
-    )
 
     meta = []
     for name, w, h, dw, dh, dpr in SPLASHES:

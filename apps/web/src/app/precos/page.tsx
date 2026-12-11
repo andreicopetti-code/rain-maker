@@ -1,4 +1,3 @@
-import Image from 'next/image';
 import Link from 'next/link';
 import { PRICING_ADDONS } from '@ceo-brain/shared';
 import {
@@ -15,7 +14,8 @@ import {
   PRECOS_VALUE_PROPS,
   type PrecosPlanCopy,
 } from './precos-copy';
-import { APP_LOGO_WORDMARK_PATH, APP_NAME } from '@/lib/brand';
+import { BrandLockup } from '@/components/brand/BrandLockup';
+import { APP_NAME } from '@/lib/brand';
 import './precos.css';
 
 function PlanCard({ plan }: { plan: PrecosPlanCopy }) {
@@ -94,15 +94,8 @@ export default function PrecosPage() {
   return (
     <div className="precos-page">
       <header className="precos-header">
-        <Link href="/" className="precos-logo">
-          <Image
-            className="precos-logo-wordmark"
-            src={APP_LOGO_WORDMARK_PATH}
-            alt={APP_NAME}
-            width={1600}
-            height={378}
-            priority
-          />
+        <Link href="/" className="precos-logo" aria-label={APP_NAME}>
+          <BrandLockup />
         </Link>
         <div className="precos-header-actions">
           <Link href="/login" className="precos-link">Entrar</Link>

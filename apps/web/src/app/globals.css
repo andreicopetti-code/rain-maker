@@ -95,22 +95,51 @@ body {
 }
 
 .logo { display: flex; align-items: center; flex-shrink: 0; text-decoration: none; }
-.logo-wordmark { height: 36px; width: auto; }
-.logo-wordmark--dark { display: none; }
-[data-theme="dark"] .logo-wordmark--light { display: none; }
-[data-theme="dark"] .logo-wordmark--dark { display: block; }
 
-/* Auth cards — logo vertical da marca, sem estilos extras */
-.auth-brand-logo {
-  display: block;
-  margin: 0 auto;
-  width: 168px;
-  height: auto;
+@font-face {
+  font-family: "Futura Md BT";
+  src: local("Futura Md BT"), local("FuturaBT-Medium"), local("Futura Medium BT"), local("Futura Medium");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
 }
-@media (min-width: 640px) {
-  .auth-brand-logo {
-    width: 196px;
-  }
+
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  min-width: 0;
+}
+.brand-lockup-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.brand-lockup-name {
+  font-family: "Futura Md BT", Futura, "Avenir Next", Avenir, "Century Gothic", sans-serif;
+  font-weight: 500;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+  font-synthesis: none;
+  white-space: nowrap;
+}
+.brand-lockup-rain { color: #0c81ff; }
+.brand-lockup-maker { color: #111111; }
+[data-theme="dark"] .header .brand-lockup-maker { color: #f8fafc; }
+
+.brand-lockup--stacked {
+  flex-direction: column;
+  gap: 12px;
+}
+.brand-lockup--stacked .brand-lockup-mark {
+  width: 76px;
+  height: 76px;
+  border-radius: 18px;
+}
+.brand-lockup--stacked .brand-lockup-name {
+  font-size: 32px;
 }
 
 .header-nav {
@@ -693,8 +722,13 @@ body {
     display: none;
   }
 
-  .logo-wordmark {
+  .header .brand-lockup-mark {
+    width: 30px;
     height: 30px;
+  }
+
+  .header .brand-lockup-name {
+    font-size: 18px;
   }
 
   .header-actions .btn-theme-toggle {

@@ -25,11 +25,6 @@
   flex-shrink: 0;
 }
 
-.precos-logo-wordmark {
-  height: 32px;
-  width: auto;
-}
-
 .precos-header-actions {
   display: flex;
   align-items: center;
