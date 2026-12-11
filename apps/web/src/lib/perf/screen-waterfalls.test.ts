@@ -156,14 +156,14 @@ test('cada tela principal fica mais curta com a mesma latência por consulta', a
   assert.equal(report.emails.after, 202);
 });
 
-test('o menu não dispara prefetch que compete com o clique', () => {
+test('o clique troca de tela de verdade, sem cache que engole o toque', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const header = readFileSync(join(here, '../../components/HeaderNavLink.tsx'), 'utf8');
-  const appHeader = readFileSync(join(here, '../../components/AppHeader.tsx'), 'utf8');
-  const layout = readFileSync(join(here, '../../app/layout.tsx'), 'utf8');
-  assert.match(header, /prefetch=\{false\}/);
-  assert.equal(appHeader.includes('router.prefetch'), false);
-  assert.equal(layout.includes('WarmRoutes'), false);
+  const shell = readFileSync(join(here, '../../components/AppShell.tsx'), 'utf8');
+  assert.match(header, /prefetch=\{href === '\/funil'\}/);
+  assert.equal(header.includes('preventDefault'), false);
+  assert.equal(header.includes('pushState'), false);
+  assert.equal(shell.includes('AppPageCache'), false);
 });
 
 test('o sync do Gmail continua depois da configuração, sem correr junto da leitura', async () => {

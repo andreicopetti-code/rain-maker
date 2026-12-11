@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState, useTransition } from 'react';
 import { getUnreadEmailCount } from '@/app/emails/actions';
-import { usePageCache } from '@/components/AppPageCache';
 import { FunnelHeaderTools } from '@/components/funnel/FunnelHeaderTools';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import {
@@ -24,10 +23,7 @@ import { useTheme } from '@/components/ThemeProvider';
 import { APP_AI_NAME, APP_AI_NAV_LABEL, APP_LOGO_PATH, APP_NAME } from '@/lib/brand';
 
 export function AppHeader() {
-  const pathname = usePathname();
-  const { activeNavKey } = usePageCache();
-  const nav = activeNavKey ?? pathname;
-  // Chrome segue a aba visual (inclui pushState sem soft nav).
+  const nav = usePathname();
   const isFunil = nav.startsWith('/funil');
   const isDashboard = nav.startsWith('/dashboard');
   const isAgenda = nav.startsWith('/agenda');
@@ -49,7 +45,7 @@ export function AppHeader() {
 
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
-      <Link href="/funil" className="logo" prefetch={false} aria-label={APP_NAME}>
+      <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
         <div className="logo-icon">
           <Image src={APP_LOGO_PATH} alt="" width={40} height={40} priority />
         </div>

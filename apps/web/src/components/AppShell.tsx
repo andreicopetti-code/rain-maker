@@ -3,7 +3,6 @@
 import '@/app/billing/billing.css';
 import { usePathname } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
-import { AppPageCachePanes, AppPageCacheProvider } from '@/components/AppPageCache';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
@@ -34,17 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       ) : (
         <InstallAppProvider>
           <FunnelChromeProvider>
-            <AppPageCacheProvider>
-              <div className="app-shell">
-                <AppHeader />
-                {!pathname.startsWith('/billing') && <SubscriptionBanner />}
-                <div className="app-shell-content">
-                  <AppPageCachePanes>{children}</AppPageCachePanes>
-                </div>
-                <InstallAppBanner />
-                <MobileTabBar />
-              </div>
-            </AppPageCacheProvider>
+            <div className="app-shell">
+              <AppHeader />
+              {!pathname.startsWith('/billing') && <SubscriptionBanner />}
+              <div className="app-shell-content">{children}</div>
+              <InstallAppBanner />
+              <MobileTabBar />
+            </div>
           </FunnelChromeProvider>
         </InstallAppProvider>
       )}

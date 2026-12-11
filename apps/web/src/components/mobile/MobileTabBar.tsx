@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState, useTransition } from 'react';
 import { usePathname } from 'next/navigation';
 import { getUnreadEmailCount } from '@/app/emails/actions';
-import { usePageCache } from '@/components/AppPageCache';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import { MobileMoreSheet } from '@/components/mobile/MobileMoreSheet';
 import { IconMore, primaryTabIcon } from '@/components/mobile/nav-icons';
@@ -13,13 +12,10 @@ import {
 } from '@/lib/nav/mobile-nav';
 
 export function MobileTabBar() {
-  const pathname = usePathname();
-  const { activeNavKey } = usePageCache();
+  const nav = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const [unreadEmails, setUnreadEmails] = useState(0);
   const [, startTransition] = useTransition();
-
-  const nav = activeNavKey ?? pathname;
   const moreActive = isMobileMoreRoute(nav) || moreOpen;
   const closeMore = useCallback(() => setMoreOpen(false), []);
 
@@ -37,7 +33,6 @@ export function MobileTabBar() {
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intencional: 1x por montagem do shell
   }, []);
 
   return (

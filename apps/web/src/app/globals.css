@@ -1601,37 +1601,6 @@ body {
   }
 }
 
-/* Keep-alive das abas: panes visitados ficam montados; inativos some do layout.
-   Sem transition/animation — troca = corte de visibilidade (sem remount). */
-.app-page-cache-stack {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-  position: relative;
-}
-
-.app-page-cache-pane {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  transition: none;
-  animation: none;
-}
-
-/* `display:flex` acima venceria o [hidden] do UA — forçar hide nas inativas. */
-.app-page-cache-pane.is-inactive,
-.app-page-cache-pane[hidden] {
-  display: none !important;
-  content-visibility: hidden;
-  pointer-events: none;
-}
-
 .board-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .board-main { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .board-member-hint {
