@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'public'
 SPLASH_DIR = OUT / 'splashes'
 BG = (241, 245, 249)
-THEME = (37, 99, 235)
+# Matte usado só se o master não tiver um azul próprio na área opaca.
+THEME = (11, 122, 255)
 
 SPLASHES = [
     ('apple-splash-1290x2796.png', 1290, 2796, 430, 932, 3),
@@ -45,14 +46,20 @@ def main() -> None:
     if len(sys.argv) < 2:
         raise SystemExit('Informe o PNG/JPG master (≥1024px).')
     master_path = Path(sys.argv[1])
-    master_rgb = Image.open(master_path).convert('RGB')
+    source = Image.open(master_path).convert('RGBA')
+    # Cantos transparentes do ícone arredondado não podem virar preto no RGB.
+    sample = source.getpixel((source.size[0] // 2, max(source.size[1] // 8, 1)))
+    theme = sample[:3] if sample[3] > 200 else THEME
+    flat = Image.new('RGBA', source.size, (*theme, 255))
+    flat.alpha_composite(source)
+    master_rgb = flat.convert('RGB')
     SPLASH_DIR.mkdir(parents=True, exist_ok=True)
 
     def icon(size: int) -> Image.Image:
         return master_rgb.resize((size, size), Image.Resampling.LANCZOS).convert('RGBA')
 
     def maskable(size: int) -> Image.Image:
-        canvas = Image.new('RGBA', (size, size), (*THEME, 255))
+        canvas = Image.new('RGBA', (size, size), (*theme, 255))
         content = int(size * 0.72)
         flat = Image.new('RGB', (content, content), THEME)
         flat.paste(master_rgb.resize((content, content), Image.Resampling.LANCZOS), (0, 0))
@@ -64,9 +71,10 @@ def main() -> None:
     icon(192).convert('RGB').save(OUT / 'icon-192.png', optimize=True)
     icon(180).convert('RGB').save(OUT / 'apple-touch-icon.png', optimize=True)
     icon(32).convert('RGB').save(OUT / 'favicon-32.png', optimize=True)
+    icon(32).convert('RGB').save(OUT / 'brand-icon-32.png', optimize=True)
+    icon(192).convert('RGB').save(OUT / 'brand-icon-192.png', optimize=True)
     icon(1024).convert('RGB').save(OUT / 'icon-1024.png', optimize=True)
     maskable(512).convert('RGB').save(OUT / 'icon-maskable-512.png', optimize=True)
-    icon(512).convert('RGB').save(ROOT / 'src/app/icon.png', optimize=True)
 
     meta = []
     for name, w, h, dw, dh, dpr in SPLASHES:

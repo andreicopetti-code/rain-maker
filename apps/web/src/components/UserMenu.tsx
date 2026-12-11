@@ -10,14 +10,7 @@ import {
 } from '@/app/auth/actions';
 import { createClient } from '@/lib/supabase/client';
 import { loadUserProfileClient } from '@/lib/auth/client-profile';
-import { getInitials } from '@/lib/contacts/utils';
-
-function profileDisplayName(profile: UserProfile): string {
-  const name = profile.fullName?.trim();
-  if (name) return name;
-  const local = profile.email.split('@')[0]?.trim();
-  return local || 'Usuário';
-}
+import { profileDisplayName, profileInitials } from '@/lib/auth/display';
 
 function AvatarContent({
   profile,
@@ -111,11 +104,7 @@ export function UserMenu({ initialProfile = null }: Props) {
   }, [open]);
 
   const displayName = profile ? profileDisplayName(profile) : '';
-  const initials = profile
-    ? getInitials(displayName)
-    : profileLoaded
-      ? '?'
-      : '…';
+  const initials = profile ? profileInitials(profile) : profileLoaded ? '?' : '…';
 
   function openFilePicker() {
     setError(null);

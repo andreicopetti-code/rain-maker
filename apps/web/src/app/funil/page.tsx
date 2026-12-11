@@ -21,24 +21,24 @@ export default async function FunilPage() {
   const { supabase, user, org } = await getSessionContext();
   if (!user) redirect('/login');
 
-  const { data: orgRow } = org
-    ? await supabase.from('organizations').select('name').eq('id', org.organization_id).single()
-    : { data: null };
-  const organizationName = orgRow?.name ?? 'Organização';
-
-  // ── Round 2: funnel + members (parallel, both need org) ─────────────────
-  const [{ data: funnels }, members] = await Promise.all([
-    org
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ? (supabase as any)
-          .from('funnels')
-          .select('id, name, stages, stage_config, organization_id')
-          .eq('organization_id', org.organization_id)
-          .is('deleted_at', null)
-          .limit(1)
-      : Promise.resolve({ data: null }),
-    org ? loadOrgMembers(org.organization_id) : Promise.resolve([] as OrgMember[]),
-  ]);
+  // Start metadata independently; neither the board nor agenda query depends on it.
+  const metadata = org ? Promise.all([
+    supabase.from('organizations').select('name').eq('id', org.organization_id).maybeSingle(),
+    loadOrgMembers(org.organization_id).catch((error) => {
+      console.error('[funil] Não foi possível consultar a equipe:', error);
+      return [] as OrgMember[];
+    }),
+  ]) : null;
+  const { data: funnels, error: funnelError } = org
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ? await (supabase as any)
+      .from('funnels')
+      .select('id, name, stages, stage_config, organization_id')
+      .eq('organization_id', org.organization_id)
+      .is('deleted_at', null)
+      .limit(1)
+    : { data: null, error: null };
+  if (funnelError) throw new Error('Falha ao carregar o funil', { cause: funnelError });
 
   const funnel = funnels?.[0] as {
     id: string;
@@ -72,9 +72,8 @@ export default async function FunilPage() {
     oppQuery = oppQuery.eq('owner_id', user.id);
   }
 
-  const [{ data: rows }] = await Promise.all([
-    oppQuery ?? Promise.resolve({ data: null }),
-  ]);
+  const { data: rows, error: opportunityError } = oppQuery ? await oppQuery : { data: null, error: null };
+  if (opportunityError) throw new Error('Falha ao carregar os negócios do funil', { cause: opportunityError });
 
   // ── Round 4: next appointments (needs oppIds from round 3) ───────────────
   const oppIds = (rows ?? []).map((r) => (r as unknown as { id: string }).id);
@@ -88,15 +87,15 @@ export default async function FunilPage() {
     location: string | null;
     note: string | null;
   };
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data: nextApptRows } = oppIds.length
+  const { data: nextApptRows, error: appointmentError } = oppIds.length
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ? await (supabase as unknown as any).from('appointments')
         .select('opportunity_id, id, tipo, title, scheduled_at, done, location, note')
         .in('opportunity_id', oppIds)
         .eq('done', false)
         .order('scheduled_at', { ascending: true })
-    : { data: [] as ApptRow[] };
+    : { data: [] as ApptRow[], error: null };
+  if (appointmentError) throw new Error('Falha ao carregar os compromissos do funil', { cause: appointmentError });
 
   const nextApptMap = new Map<string, NextAppointment>();
   for (const a of (nextApptRows ?? []) as ApptRow[]) {
@@ -153,6 +152,9 @@ export default async function FunilPage() {
       : null,
     });
   });
+
+  const [organization, members] = metadata ? await metadata : [{ data: null }, []];
+  const organizationName = organization.data?.name ?? 'Organização';
 
   return (
     <div className="board-page">

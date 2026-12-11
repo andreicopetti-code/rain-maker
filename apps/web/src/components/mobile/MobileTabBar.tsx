@@ -1,9 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { getUnreadEmailCount } from '@/app/emails/actions';
-import { usePageCache } from '@/components/AppPageCache';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import { MobileMoreSheet } from '@/components/mobile/MobileMoreSheet';
 import { IconMore, primaryTabIcon } from '@/components/mobile/nav-icons';
@@ -12,33 +10,12 @@ import {
   MOBILE_PRIMARY_TABS,
 } from '@/lib/nav/mobile-nav';
 
-export function MobileTabBar() {
-  const pathname = usePathname();
-  const { activeNavKey } = usePageCache();
+export function MobileTabBar({ unreadEmails, onOpenMore }: { unreadEmails: number; onOpenMore: () => void }) {
+  const nav = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const [unreadEmails, setUnreadEmails] = useState(0);
-  const [, startTransition] = useTransition();
 
-  const nav = activeNavKey ?? pathname;
   const moreActive = isMobileMoreRoute(nav) || moreOpen;
   const closeMore = useCallback(() => setMoreOpen(false), []);
-
-  // Só no mount (e ao abrir “Mais”) — não a cada troca de aba.
-  useEffect(() => {
-    let cancelled = false;
-    startTransition(async () => {
-      try {
-        const count = await getUnreadEmailCount();
-        if (!cancelled) setUnreadEmails(count);
-      } catch {
-        /* ignore */
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intencional: 1x por montagem do shell
-  }, []);
 
   return (
     <>
@@ -67,14 +44,7 @@ export function MobileTabBar() {
           aria-haspopup="dialog"
           onClick={() => {
             setMoreOpen(true);
-            startTransition(async () => {
-              try {
-                const count = await getUnreadEmailCount();
-                setUnreadEmails(count);
-              } catch {
-                /* ignore */
-              }
-            });
+            onOpenMore();
           }}
         >
           <span className="mobile-tab-icon">

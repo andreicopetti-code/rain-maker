@@ -2,16 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { listTrashedOpportunities } from '@/app/funil/actions';
-import { usePageCache } from '@/components/AppPageCache';
 import { TrashPanel } from '@/components/funnel/TrashPanel';
 import { useFunnelChromeOptional } from '@/lib/funnel/funnel-chrome-context';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 
 export function FunnelHeaderTools() {
   const pathname = usePathname();
-  const { activeNavKey } = usePageCache();
-  // Aba visual (pushState) — pathname do Next atrasa no cache hit.
-  const visualPath = activeNavKey ?? pathname;
   const chrome = useFunnelChromeOptional();
   const [trashOpen, setTrashOpen] = useState(false);
   const [trashCount, setTrashCount] = useState(0);
@@ -22,21 +18,19 @@ export function FunnelHeaderTools() {
       return;
     }
 
-    let cancelled = false;
-    void listTrashedOpportunities(chrome.funnelId)
-      .then((rows) => {
-        if (!cancelled) setTrashCount(rows.length);
+    const request = new AbortController();
+    void fetchShellStatus<number>('trash', { funnelId: chrome.funnelId, signal: request.signal })
+      .then((count) => {
+        if (!request.signal.aborted) setTrashCount(count);
       })
       .catch(() => {
-        if (!cancelled) setTrashCount(0);
+        if (!request.signal.aborted) setTrashCount(0);
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [chrome?.active, chrome?.funnelId, trashOpen]);
 
-  if (!visualPath.startsWith('/funil') || !chrome?.active || chrome.stages.length === 0) {
+  if (!pathname.startsWith('/funil') || !chrome?.active || chrome.stages.length === 0) {
     return null;
   }
 
