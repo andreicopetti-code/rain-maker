@@ -1,7 +1,8 @@
 'use client';
 
 import Link, { useLinkStatus } from 'next/link';
-import type { CSSProperties, ReactNode } from 'react';
+import type { CSSProperties, MouseEvent, ReactNode } from 'react';
+import { armNavFallback } from '@/lib/nav/nav-fallback';
 
 function NavPendingMark() {
   const { pending } = useLinkStatus();
@@ -33,12 +34,18 @@ export function HeaderNavLink({
   style,
   onNavigate,
 }: HeaderNavLinkProps) {
+  function onClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    armNavFallback(href);
+  }
+
   return (
     <Link
       href={href}
-      // Só o Funil é pedido antes. As outras abas não carregam em paralelo,
-      // para uma resposta antiga não substituir a tela que o clique abriu.
-      prefetch={href === '/funil'}
+      prefetch={false}
+      onClick={onClick}
       onNavigate={onNavigate}
       aria-label={ariaLabel}
       aria-current={active ? 'page' : undefined}

@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState, useTransition } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { getUnreadEmailCount } from '@/app/emails/actions';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import { MobileMoreSheet } from '@/components/mobile/MobileMoreSheet';
 import { IconMore, primaryTabIcon } from '@/components/mobile/nav-icons';
@@ -15,25 +15,20 @@ export function MobileTabBar() {
   const nav = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
   const [unreadEmails, setUnreadEmails] = useState(0);
-  const [, startTransition] = useTransition();
   const moreActive = isMobileMoreRoute(nav) || moreOpen;
   const closeMore = useCallback(() => setMoreOpen(false), []);
 
-  // Só no mount (e ao abrir “Mais”) — não a cada troca de aba.
-  useEffect(() => {
-    let cancelled = false;
-    startTransition(async () => {
-      try {
-        const count = await getUnreadEmailCount();
-        if (!cancelled) setUnreadEmails(count);
-      } catch {
-        /* ignore */
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
+  const loadUnread = useCallback(() => {
+    void fetchShellStatus<number>('unread')
+      .then(setUnreadEmails)
+      .catch(() => {
+        /* O selo não pode travar a troca de tela. */
+      });
   }, []);
+
+  useEffect(() => {
+    loadUnread();
+  }, [loadUnread]);
 
   return (
     <>
@@ -62,14 +57,7 @@ export function MobileTabBar() {
           aria-haspopup="dialog"
           onClick={() => {
             setMoreOpen(true);
-            startTransition(async () => {
-              try {
-                const count = await getUnreadEmailCount();
-                setUnreadEmails(count);
-              } catch {
-                /* ignore */
-              }
-            });
+            loadUnread();
           }}
         >
           <span className="mobile-tab-icon">

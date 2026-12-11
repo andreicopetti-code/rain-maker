@@ -1601,6 +1601,27 @@ body {
   }
 }
 
+.app-route-feedback {
+  flex: 1;
+  min-height: 240px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text2);
+}
+
+.app-route-retry {
+  border: 1px solid var(--border2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--blue-dark);
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
 .board-page { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 .board-main { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
 .board-member-hint {

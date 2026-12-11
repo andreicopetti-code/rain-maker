@@ -3,6 +3,7 @@
 import '@/app/billing/billing.css';
 import { usePathname } from 'next/navigation';
 import { AppHeader } from '@/components/AppHeader';
+import { ScreenPreloader } from '@/components/nav/ScreenPreloader';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
@@ -34,6 +35,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <InstallAppProvider>
           <FunnelChromeProvider>
             <div className="app-shell">
+              <ScreenPreloader />
               <AppHeader />
               {!pathname.startsWith('/billing') && <SubscriptionBanner />}
               <div className="app-shell-content">{children}</div>

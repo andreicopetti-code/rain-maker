@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { listTrashedOpportunities } from '@/app/funil/actions';
 import { TrashPanel } from '@/components/funnel/TrashPanel';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
 import { useFunnelChromeOptional } from '@/lib/funnel/funnel-chrome-context';
 
 export function FunnelHeaderTools() {
@@ -18,18 +18,16 @@ export function FunnelHeaderTools() {
       return;
     }
 
-    let cancelled = false;
-    void listTrashedOpportunities(chrome.funnelId)
-      .then((rows) => {
-        if (!cancelled) setTrashCount(rows.length);
+    const request = new AbortController();
+    void fetchShellStatus<number>('trash', { funnelId: chrome.funnelId, signal: request.signal })
+      .then((count) => {
+        if (!request.signal.aborted) setTrashCount(count);
       })
       .catch(() => {
-        if (!cancelled) setTrashCount(0);
+        if (!request.signal.aborted) setTrashCount(0);
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [chrome?.active, chrome?.funnelId, trashOpen]);
 
   if (!visualPath.startsWith('/funil') || !chrome?.active || chrome.stages.length === 0) {

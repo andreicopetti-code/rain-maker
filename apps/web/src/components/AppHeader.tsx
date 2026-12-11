@@ -3,8 +3,9 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState, useTransition } from 'react';
-import { getUnreadEmailCount } from '@/app/emails/actions';
+import { useEffect, useState } from 'react';
+import { fetchShellStatus } from '@/lib/nav/shell-status';
+import { armNavFallback } from '@/lib/nav/nav-fallback';
 import { FunnelHeaderTools } from '@/components/funnel/FunnelHeaderTools';
 import { HeaderNavLink } from '@/components/HeaderNavLink';
 import {
@@ -33,19 +34,32 @@ export function AppHeader() {
   const isEmpresas = nav.startsWith('/empresas');
   const navFunil = nav.startsWith('/funil');
   const [unreadEmails, setUnreadEmails] = useState(0);
-  const [, startTransition] = useTransition();
   const { theme, toggleTheme } = useTheme();
 
   useEffect(() => {
-    startTransition(async () => {
-      const count = await getUnreadEmailCount();
-      setUnreadEmails(count);
-    });
+    const request = new AbortController();
+    void fetchShellStatus<number>('unread', { signal: request.signal })
+      .then((count) => {
+        if (!request.signal.aborted) setUnreadEmails(count);
+      })
+      .catch(() => {
+        /* O selo não pode travar a troca de tela. */
+      });
+    return () => request.abort();
   }, [isEmails]);
 
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
-      <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
+      <Link
+        href="/funil"
+        className="logo"
+        prefetch={false}
+        aria-label={APP_NAME}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          armNavFallback('/funil');
+        }}
+      >
         <div className="logo-icon">
           <Image src={APP_LOGO_PATH} alt="" width={40} height={40} priority />
         </div>

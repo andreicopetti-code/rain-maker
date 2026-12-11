@@ -156,14 +156,24 @@ test('cada tela principal fica mais curta com a mesma latência por consulta', a
   assert.equal(report.emails.after, 202);
 });
 
-test('o clique troca de tela de verdade, sem cache que engole o toque', () => {
+test('o clique troca de tela e o pré-carregamento não entra na fila de actions', () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const header = readFileSync(join(here, '../../components/HeaderNavLink.tsx'), 'utf8');
   const shell = readFileSync(join(here, '../../components/AppShell.tsx'), 'utf8');
-  assert.match(header, /prefetch=\{href === '\/funil'\}/);
+  const appHeader = readFileSync(join(here, '../../components/AppHeader.tsx'), 'utf8');
+  const banner = readFileSync(join(here, '../../components/billing/SubscriptionBanner.tsx'), 'utf8');
+  const preloader = readFileSync(join(here, '../../components/nav/ScreenPreloader.tsx'), 'utf8');
+  assert.match(header, /prefetch=\{false\}/);
+  assert.match(header, /armNavFallback/);
   assert.equal(header.includes('preventDefault'), false);
   assert.equal(header.includes('pushState'), false);
   assert.equal(shell.includes('AppPageCache'), false);
+  assert.match(shell, /ScreenPreloader/);
+  assert.equal(appHeader.includes('getUnreadEmailCount'), false);
+  assert.match(appHeader, /fetchShellStatus/);
+  assert.equal(banner.includes('getBillingSummary()'), false);
+  assert.match(preloader, /PrefetchKind\.FULL/);
+  assert.equal(preloader.includes('preventDefault'), false);
 });
 
 test('o sync do Gmail continua depois da configuração, sem correr junto da leitura', async () => {
