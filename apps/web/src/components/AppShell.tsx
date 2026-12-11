@@ -4,6 +4,7 @@ import '@/app/billing/billing.css';
 import { usePathname } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/AppHeader';
+import { ScreenPreloader } from '@/components/nav/ScreenPreloader';
 import { SubscriptionBanner } from '@/components/billing/SubscriptionBanner';
 import { InstallAppBanner } from '@/components/mobile/InstallAppPrompt';
 import { MobileTabBar } from '@/components/mobile/MobileTabBar';
@@ -47,6 +48,7 @@ function AuthenticatedShell({ children, pathname }: { children: React.ReactNode;
     <InstallAppProvider>
       <FunnelChromeProvider>
         <div className="app-shell">
+          <ScreenPreloader />
           <AppHeader unreadEmails={unreadEmails} />
           {!pathname.startsWith('/billing') && <SubscriptionBanner />}
           <div className="app-shell-content">{children}</div>

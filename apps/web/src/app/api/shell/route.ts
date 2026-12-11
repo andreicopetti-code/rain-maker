@@ -6,8 +6,8 @@ import { getSessionContext } from '@/lib/org/session-context';
 
 const headers = { 'Cache-Control': 'private, no-store' };
 
-// Background reads should not enter the App Router's mutation queue. In Next
-// 15, interrupting a Server Action with a tab click schedules a router refresh.
+// Leituras de fundo do menu. Não entram na fila de Server Actions do Next 15:
+// um clique de aba no meio de uma action deixa o roteador preso até recarregar.
 export async function GET(request: NextRequest) {
   const { user, org } = await getSessionContext();
   if (!user || !org) return NextResponse.json(null, { status: 401, headers });

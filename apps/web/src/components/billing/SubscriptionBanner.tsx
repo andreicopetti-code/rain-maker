@@ -11,8 +11,12 @@ export function SubscriptionBanner() {
   useEffect(() => {
     const request = new AbortController();
     void fetchShellStatus<BillingSummary | null>('billing', { signal: request.signal })
-      .then(setSummary)
-      .catch(() => { /* Keep the shell usable when billing reads fail. */ });
+      .then((summary) => {
+        if (!request.signal.aborted) setSummary(summary);
+      })
+      .catch(() => {
+        /* O aviso de plano não pode travar a troca de tela. */
+      });
     return () => request.abort();
   }, []);
 
@@ -23,7 +27,7 @@ export function SubscriptionBanner() {
       <div className="subscription-banner subscription-banner--danger">
         <span className="subscription-banner-text">{summary.blockReason}</span>
         {summary.canManageBilling ? (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Assinar agora
           </Link>
         ) : (
@@ -42,7 +46,7 @@ export function SubscriptionBanner() {
           Pagamento pendente — atualize seu cartão para evitar interrupção.
         </span>
         {summary.canManageBilling && (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Regularizar
           </Link>
         )}
@@ -61,7 +65,7 @@ export function SubscriptionBanner() {
           {' '}Assine para não perder seus deals.
         </span>
         {summary.canManageBilling && (
-          <Link href="/billing" className="subscription-banner-btn">
+          <Link href="/billing" className="subscription-banner-btn" prefetch={false}>
             Ver planos
           </Link>
         )}

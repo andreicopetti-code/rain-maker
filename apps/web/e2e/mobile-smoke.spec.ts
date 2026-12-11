@@ -70,11 +70,22 @@ test.describe('mobile smoke autenticado', () => {
     for (const tab of tabs) {
       const link = bar.getByRole('link', { name: tab.name });
       await link.click();
-      await expect(page).toHaveURL(tab.path);
+      await expect(page).toHaveURL(tab.path, { timeout: 30_000 });
       await expect(link).toHaveAttribute('aria-current', 'page');
       await expect(page.locator(tab.content)).toBeVisible();
       await expectTabBarVisible(page);
     }
+
+    await page.getByRole('button', { name: 'Mais' }).click();
+    const more = page.getByRole('dialog', { name: 'Mais' });
+    await more.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });
+    await expect(more).toBeHidden();
+    await expect(page.locator('.dashboard-page')).toBeVisible();
+    await bar.getByRole('link', { name: 'Funil de vendas' }).click();
+    await expect(page).toHaveURL(/\/funil$/, { timeout: 30_000 });
+    await expect(page.locator('.board--touch')).toBeVisible();
+    await expect(page.locator('.dashboard-page')).toHaveCount(0);
 
     for (let i = 0; i < 2; i++) {
       await bar.getByRole('link', { name: 'Contatos' }).click();

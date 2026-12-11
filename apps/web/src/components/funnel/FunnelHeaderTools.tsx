@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { TrashPanel } from '@/components/funnel/TrashPanel';
-import { useFunnelChromeOptional } from '@/lib/funnel/funnel-chrome-context';
 import { fetchShellStatus } from '@/lib/nav/shell-status';
+import { useFunnelChromeOptional } from '@/lib/funnel/funnel-chrome-context';
 
 export function FunnelHeaderTools() {
   const pathname = usePathname();

@@ -19,6 +19,7 @@ import { UserMenu } from '@/components/UserMenu';
 import { BrandLockup } from '@/components/brand/BrandLockup';
 import { useTheme } from '@/components/ThemeProvider';
 import { APP_AI_NAME, APP_AI_NAV_LABEL, APP_NAME } from '@/lib/brand';
+import { armNavFallback } from '@/lib/nav/nav-fallback';
 
 export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
   const nav = usePathname();
@@ -33,7 +34,16 @@ export function AppHeader({ unreadEmails }: { unreadEmails: number }) {
 
   return (
     <header className={`header${isFunil ? ' header--funnel' : ''}`}>
-      <Link href="/funil" className="logo" prefetch aria-label={APP_NAME}>
+      <Link
+        href="/funil"
+        className="logo"
+        prefetch={false}
+        aria-label={APP_NAME}
+        onClick={(event) => {
+          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+          armNavFallback('/funil');
+        }}
+      >
         <BrandLockup />
       </Link>
 
